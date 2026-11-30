@@ -44,7 +44,7 @@ def files() -> dict:
     return write_stage_result_to_memory(qc_ta_ph.run(_sheets(), _qc_config(), source=str(WORKBOOK)))
 
 
-@pytest.mark.parametrize("rel", sorted(str(p.relative_to(GOLDEN_OUT)) for p in GOLDEN_OUT.rglob("*.csv")))
+@pytest.mark.parametrize("rel", sorted(p.relative_to(GOLDEN_OUT).as_posix() for p in GOLDEN_OUT.rglob("*.csv")))
 def test_run_matches_golden_qc_output(files, rel) -> None:
     expected = gb.load_canonical((GOLDEN_OUT / rel).read_text(encoding="utf-8"))
     assert not gb.compare_frames(_as_canonical(files[rel]), expected)

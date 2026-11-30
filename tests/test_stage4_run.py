@@ -34,7 +34,7 @@ def _as_canonical(payload: bytes) -> pd.DataFrame:
 # The baseline's inputs had their run-specific columns removed, so the column
 # inventories (one row per column) are compared by the full pipeline test only.
 _COMPARED = sorted(
-    str(p.relative_to(GOLDEN_OUT))
+    p.relative_to(GOLDEN_OUT).as_posix()
     for p in GOLDEN_OUT.rglob("*.csv")
     if p.name not in {"column_inventory.csv", "missingness_top40.csv"}
 )
