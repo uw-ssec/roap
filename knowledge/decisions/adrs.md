@@ -72,7 +72,9 @@ status: stable
   rows (the previous behaviour, which mixed reference values into sample
   statistics); logging a failed carbonate calculation and continuing (the
   failure was easy to miss). _Follow-ups_: a separate CRM repeatability table,
-  and flag 1 ("not evaluated") on reference rows once the 0-9 QC flags land.
+  and, once the 0-9 QC flags land, flag 1 ("not evaluated") for the sample
+  grouping checks skipped on reference rows (their own CRM/Standard QC still
+  runs).
 
 ## Pending Decisions
 
