@@ -13,6 +13,10 @@ status: draft
 
 ## Status and scope
 
+> **Update 2026-11-30:** Don deferred this question provisionally and #45 is
+> closed. See [Provisional decision](#provisional-decision-2026-11-30) below.
+> The original question remains open for Maurice / Prof. Mahu.
+
 **Awaiting an answer from Maurice / Prof. Mahu.** This note prepares the domain
 review requested in [issue #45](https://github.com/uw-ssec/roap/issues/45). It
 does not establish that laboratory blanks occur in cruise workbooks or assign
@@ -74,6 +78,27 @@ cruise data to answer this question.
   The Sample fallback in #40 is not scientific approval to include a known
   laboratory blank in environmental statistics. Do not claim that such an input
   is supported until its role and treatment are agreed.
+
+## Provisional decision (2026-11-30)
+
+Don decided not to add a Blank role for now, without waiting for the domain
+experts. The decision is recorded as provisional
+[ADR-0012](../decisions/adrs.md) (PR #98), and #45 was closed as not planned.
+The basis: no evidence in hand shows that laboratory blanks occur in the
+supported workbooks, no Tag prefix for them is known, and the example data
+contains only Samples, `RM` CRMs and `TRIS` Standards.
+
+This is a deferral, not the expert confirmation the resolution paths above ask
+for. Two limits apply:
+
+- **ROAP does not detect blanks.** A row with an unrecognised non-empty Tag
+  prefix becomes a Sample, and `summarize_row_roles` does not count those rows
+  separately. It reports only per-role counts and Sample rows with no tag at
+  all. A laboratory blank in a real workbook would therefore enter Sample
+  statistics without warning.
+- **Maurice / Prof. Mahu can overturn the deferral.** If they confirm that
+  blanks occur, reopen #45 or open the follow-up described under the first
+  resolution path, and amend ADR-0012.
 
 ## Related concepts
 
