@@ -36,18 +36,22 @@ Config-driven override via schema_aliases.yaml.
 
 ### 2. QC Flags - Unified 0-9 Scale
 
-| Flag | Meaning         | Replaces |
-| ---- | --------------- | -------- |
-| 0    | Not evaluated   | —        |
-| 1    | Good            | WOCE 2   |
-| 2    | Acceptable      | WOCE 2/3 |
-| 3    | Questionable    | WOCE 3/4 |
-| 4    | Bad             | WOCE 4/5 |
-| 5    | Changed         | —        |
-| 6    | Below detection | —        |
-| 7    | Excessive value | —        |
-| 8    | Interpolated    | —        |
-| 9    | Missing         | WOCE 9   |
+| Flag | Meaning                       |
+| ---- | ----------------------------- |
+| 0    | Interpolated data\*           |
+| 1    | Not evaluated/quality unknown |
+| 2    | Acceptable                    |
+| 3    | Questionable                  |
+| 4    | Known bad                     |
+| 6    | Median of replicates          |
+| 9    | Missing value                 |
+
+\* "GLODAP also uses flag 0 to indicate calculated data." Flag 0 is mainly for
+data products and should not be used in submitted data unless interpolated or
+calculated values are included. Flags 5, 7 and 8 are not defined. Use only one
+numeric flag per QC field: the median of replicates gets 6, not both 2 and 6.
+Source: Table 2 of the paper
+(https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2021.705638/full#T2).
 
 ROAP: Every numeric measurement → \*\_qc_flag (0-9). Default: 2 (acceptable) or
 9 (missing). Not yet fully implemented (P2.4).
