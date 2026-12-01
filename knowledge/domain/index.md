@@ -1,8 +1,8 @@
 # Domain
 
-- [Do laboratory blanks need a Row role?](blank-row-role-question.md) - Open
-  domain question for issue 45: confirm whether laboratory blanks occur, their
-  Tag prefix, and their treatment in correction and statistics.
+- [Do laboratory blanks need a Row role?](blank-row-role-question.md) - Domain
+  question for issue 45, deferred on 2026-11-30 with no Blank role: whether
+  laboratory blanks occur, their Tag prefix, and their treatment.
 - [Data Standards: Frontiers 2021](data-standards.md) - Clarified column names,
   unified 0-9 QC flags, -999 missing sentinel, provenance metadata, schema
   versioning

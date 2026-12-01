@@ -2,9 +2,10 @@
 type: Fact
 title: Open Questions for Engineering
 description:
-  "8 engineering questions: queryable layer scope (resolved: NetCDF, ADR-0001),
+  "10 engineering questions: queryable layer scope (resolved: NetCDF, ADR-0001),
   PyCO2SYS version, real dataset access, GPG signing, PyPI publishing,
-  cross-platform vs export, wider codebase, data volume"
+  cross-platform vs export, wider codebase, data volume, ADR-0012 domain
+  confirmation, laboratory blanks"
 tags:
   [open-questions, adr, pyco2sys, dataset, gpg, pypi, sequencing, performance]
 generated: { by: agent/cli, at: "2026-10-02T00:44:29Z" }
@@ -78,3 +79,23 @@ sequencing? **Status**: Stories kept to OA pipeline alone for now.
 
 **Question**: Typical cruise <100 bottles. Full archive small. Is
 performance/scale engineering needed? **Status**: Likely not for v1.0.0.
+
+## 9. Domain Confirmation of ADR-0012 (Samples-only statistics)
+
+**Question**: Do Maurice / Prof. Mahu agree with provisional ADR-0012?
+
+- CRM and Standard rows are kept out of duplicate, replicate, precision and
+  QC-summary statistics, and out of the Stage 3 robust (MAD) outlier population.
+- Stage 4 stops when a requested carbonate calculation fails.
+- Should CRM repeatability (SD per batch/session) be reported separately (#105)?
+
+**Status**: Don accepted it provisionally on 2026-11-30 so P1.5 could close (PR
+#98). If they disagree, amend ADR-0012 in [ADRs](../decisions/adrs.md).
+
+## 10. Laboratory Blanks
+
+**Question**: Do laboratory blanks appear in real cruise workbooks, and with
+what Tag prefix? **Status**: Deferred on 2026-11-30 (#45 closed, no Blank Row
+role). Until it is answered, a blank with an unrecognised prefix is silently
+treated as a Sample and enters Sample statistics. See
+[Do laboratory blanks need a Row role?](../domain/blank-row-role-question.md).
