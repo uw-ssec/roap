@@ -79,8 +79,12 @@ hand, run the numbered notebooks in order. Each has a `*_README.md` next to it.
 
 ## Pipeline Stages
 
-`run_pipeline.sh` runs these notebooks with Papermill. Each stage reads the
-previous stage's output.
+`run_pipeline.sh` and `roap run` run Stage QC and Stages 1A to 4 in process
+through `roap.pipeline.run_pipeline`, without executing the notebooks. Each
+stage reads the previous stage's output. The notebooks run the same stage code
+when you want to step through one stage by hand. Only the optional notebooks 01
+and 03 run through Papermill, and only when you pass `--include-viewer` or
+`--include-review`.
 
 | Notebook                    | Stage    | Output folder                 | Purpose                                           |
 | --------------------------- | -------- | ----------------------------- | ------------------------------------------------- |
@@ -132,7 +136,7 @@ outputs/<run>/
     └── run_bundle_manifest.json   # each stage writes a manifest
 
 runs/<timestamp>_pid<N>/
-├── *.run.ipynb                    # executed notebooks
+├── *.run.ipynb                    # only with --include-viewer / --include-review
 └── run_bundle_manifest.json       # manifest for the whole run
 ```
 
