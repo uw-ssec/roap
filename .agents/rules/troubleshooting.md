@@ -39,3 +39,16 @@ platforms = ["osx-arm64", "linux-64", "win-64"]
 ```
 
 Then run `pixi install`.
+
+## Issue: A test fails only on Windows with a `KeyError` containing `\\`
+
+**Example:** `KeyError: 'data\\enhanced.csv'` in the golden-output tests (PR
+#96).
+
+**Cause:** the key was built with `str(path.relative_to(root))`, which uses
+backslashes on Windows, but the stored keys use forward slashes.
+
+**Solution:** build every path-derived key (dictionary keys, manifest entries,
+text compared with stored output) with `.as_posix()` on both the write and read
+sides, e.g. `path.relative_to(root).as_posix()`. Keep `str(path)` only for paths
+passed to the operating system.

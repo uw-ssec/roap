@@ -65,6 +65,34 @@ ROAP: Every numeric measurement → \*\_qc_flag (0-9). Default: 2 (acceptable) o
 ROAP: Export normalizes to -999. Input accepts blanks/NA/NaN → converts on
 export.
 
+## What the Standard Does Not Cover
+
+Checked against the full text on 2026-11-30. The paper gives no guidance on:
+
+- certified reference materials (CRMs): whether CRM runs belong in the data
+  file, or how to report CRM batch, correction or accuracy;
+- TRIS or other pH standards, or laboratory blanks;
+- how to compute measurement precision (it only notes that CO2SYS and seacarb
+  now propagate uncertainty).
+
+For measurements from the same Niskin bottle, the paper recommends reporting the
+median: "For replicate measurements from the same Niskin bottle, it is
+recommended to report the median value rather than the mean value", with QC flag
+6 for that median. It also recommends a unique `Sample_ID` for each data row.
+The paper does not say whether CRM or Standard rows may be grouped with samples.
+
+ROAP keeps CRM and Standard rows out of sample grouping and statistics. That is
+its own provisional decision, ADR-0012 in [ADRs](../decisions/adrs.md), not a
+rule from this paper. Control-material repeatability can still inform
+measurement precision: SOP 22 of the
+[Guide to Best Practices for Ocean CO2 Measurements](https://www.ioccp.org/images/D4standards/Dickson-2007/Guide_all_in_one.pdf#page=157)
+(Dickson, Sabine & Christian 2007) uses repeat measurements of control samples
+to monitor stability and standard deviation, and duplicate-sample ranges for
+short-term repeatability. That is why a separate CRM repeatability table (#105)
+remains useful. Keeping those CRM statistics separate from sample statistics is
+the ADR choice. Maurice / Prof. Mahu have not yet confirmed it (see
+[Open Questions](../project/open-questions.md) §9).
+
 ## Provenance Metadata (Beyond Frontiers)
 
 Required on every sample row with derived carbonate values:
