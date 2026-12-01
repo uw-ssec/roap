@@ -47,6 +47,11 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `RangeIndex`; such rows fall back to the CRM/pH-standard QC flags (#38)
 - Notebook 06 (Stage 2) no longer silently drops user config keys that are not
   in `STAGE2_DEFAULTS`, such as `required_stage2_input_columns` (#39)
+- With `carbonate_calc` enabled, Stage 4 no longer fails every recomputed Sample
+  with `strict_dic_species_fail`. The calculation now writes its DIC to
+  `dic_calculated_umol_kg` and `dic_best_umol_kg`, and its pCO2 to
+  `pco2_best_uatm`, so the audit compares DIC with species from the same
+  calculation. Rows it does not recompute keep their values (#27)
 
 ## [2026.11.0] - 2026-11-04
 

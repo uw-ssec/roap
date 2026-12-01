@@ -244,6 +244,20 @@ def compute(df: pd.DataFrame, settings: Optional[Dict[str, Any]] = None
     # calculated pH re-expressed at in-situ temperature (for the QC cross-check)
     out.loc[idx, o["ph_insitu"]] = res["pH_out"]
 
+    # The species above replace any upstream values, so the DIC and pCO2 the
+    # rest of the pipeline reads must come from this calculation too (#27).
+    # Otherwise the strict DIC audit sums the new species against the old
+    # dic_best_umol_kg and fails every recomputed row. Calculated values lead
+    # Stage 1B's precedence, so they become the best values here as well.
+    out.loc[idx, "dic_calculated_umol_kg"] = res["dic"]
+    for best, best_source, source, value in (
+        ("dic_best_umol_kg", "dic_best_source", "dic_calculated_umol_kg", res["dic"]),
+        ("pco2_best_uatm", "pco2_best_source", o["pco2"], res["pCO2_out"]),
+    ):
+        if best in out.columns:
+            out.loc[idx, best] = value
+            out.loc[idx, best_source] = source
+
     # ---- provenance stamps (constant across sample rows) ----
     import PyCO2SYS as _pyco2
     solver_tag = f"PyCO2SYS_{getattr(_pyco2, '__version__', 'unknown')}"
