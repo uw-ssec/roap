@@ -1,29 +1,27 @@
 # QC Flag Scale & Column Naming Reference
 
-> **Confirmed vs. needs verification:** the paper explicitly confirms flag `2` =
-> acceptable and flag `9` = missing, and that it consolidates three prior
-> WOCE-era flag schemes into one 0-9 scale. The full flag-by-flag table below is
-> the conventional WOCE/GO-SHIP-derived interpretation used broadly across the
-> discrete chemical oceanography community; **verify each value directly against
-> the paper's actual flag table before hardcoding it into schema validation
-> logic.** Do not treat this table as a direct quote of the paper.
+> **Verified against the paper:** the table below is Table 2 ("Consolidated
+> primary level quality control (QC) flags") of the paper, checked on
+> 2026-11-30. It consolidates three prior WOCE-era flag schemes into one scale.
 
-## QC flag scale (0-9)
+## QC flag scale
 
-| Flag | Conventional meaning                                       |
-| ---- | ---------------------------------------------------------- |
-| 1    | Sample drawn but not analyzed                              |
-| 2    | **Acceptable measurement** (confirmed by paper)            |
-| 3    | Questionable / suspect measurement                         |
-| 4    | Bad measurement                                            |
-| 5    | Not reported                                               |
-| 6    | Mean of replicate measurements                             |
-| 7    | Manually integrated chromatographic peak (method-specific) |
-| 8    | Irregular digital chromatographic peak (method-specific)   |
-| 9    | **Missing** (confirmed by paper)                           |
+| Flag | Meaning                       |
+| ---- | ----------------------------- |
+| 0    | Interpolated data\*           |
+| 1    | Not evaluated/quality unknown |
+| 2    | Acceptable                    |
+| 3    | Questionable                  |
+| 4    | Known bad                     |
+| 6    | Median of replicates          |
+| 9    | Missing value                 |
 
-Flag `0` is typically reserved as "no QC performed yet" in similar schemes —
-confirm this against the paper before relying on it.
+\* "GLODAP also uses flag 0 to indicate calculated data." Flag 0 is mainly for
+data products and should not be used in submitted data unless interpolated or
+calculated values are included. Flags 5, 7 and 8 are not defined. Use only one
+numeric flag per QC field: the median of replicates gets 6, not both 2 and 6.
+Source: Table 2 of the paper
+(https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2021.705638/full#T2).
 
 ## Column naming — legacy vs. standard
 
