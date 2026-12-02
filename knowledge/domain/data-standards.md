@@ -34,8 +34,10 @@ header → nearest ROAP column). Table 1 oxygen and nutrients are μmol/kg.
 - ALKALI → TA → ta_umol_kg
 - TCARBN → DIC (measured) → none yet. dic_calculated_umol_kg holds calculated
   DIC, and measured DIC currently lands in it too (#114).
-- PH_TOT → pH_T_measured → ph_observed, only when ph_scale_observed is total and
-  the method is spectrophotometric. Electrode pH is `pH_T_measured (electrode)`.
+- PH_TOT → pH_T_measured → ph_observed, only when ph_scale_observed is total,
+  the method is spectrophotometric, and the value is reported at the measurement
+  temperature (TEMP_pH) and 0 dbar applied pressure. Electrode pH is
+  `pH_T_measured (electrode)`.
 
 The full column-by-column comparison, including conditional matches, is in
 [docs/schema-deviations.md](../../docs/schema-deviations.md).
