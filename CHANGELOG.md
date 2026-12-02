@@ -19,6 +19,17 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   carries. Prefixes are set with `ROW_ROLE_PREFIXES` (defaults `CRM: RM`,
   `STANDARD: TRIS`, case-insensitive); rows with a blank or unrecognised tag are
   Samples, and the run summary reports how many had no tag (#40)
+- User schema aliases: `configs/schema_aliases.yaml` maps an archive's own
+  headers to canonical columns (`aliases: {<canonical>: [<header>, ...]}`) with
+  no renaming. `roap run` reads `<config-dir>/schema_aliases.yaml` once for
+  every Stage, and notebooks 02, 04 and 06-08 take it as
+  `SCHEMA_ALIASES_CONFIG`. User aliases follow the built-ins, originals are
+  kept, and the loader rejects unknown canonicals, non-string entries and any
+  alias that collides (ignoring case and punctuation) with a canonical name, a
+  built-in alias or another user alias. A user alias that disagrees with a raw
+  synonym of its canonical stops the run at Stage 1A and at Stages 2-4. Each
+  Stage's manifest records the file's path, sha256 and aliases.
+  `schema.resolve_aliases` is the alias step `apply_canonical_schema` uses (#15)
 
 ### Changed
 
@@ -52,6 +63,12 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `dic_calculated_umol_kg` and `dic_best_umol_kg`, and its pCO2 to
   `pco2_best_uatm`, so the audit compares DIC with species from the same
   calculation. Rows it does not recompute keep their values (#27)
+- Stage QC no longer stops with `Column 'ph_observed' not found` on the example
+  workbook with the shipped `02_ta_ph_qc.yaml`. When a configured `TA_COL`,
+  `PH_COL`, `PH_TEMP_COL` or `SAMPLE_TAG_COL` is missing, Stage QC uses the
+  single raw synonym of that column that is present (never a corrected column)
+  and records the column it used per sheet in its manifest's `resolved_columns`
+  (#112)
 
 ## [2026.11.0] - 2026-11-04
 

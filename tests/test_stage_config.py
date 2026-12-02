@@ -180,8 +180,9 @@ def test_qc_parameters_match_notebook_02_parameters_cell() -> None:
     cell = next(c for c in nb["cells"] if "parameters" in c.get("metadata", {}).get("tags", []))
     tree = ast.parse("".join(cell["source"]))
     names = {node.targets[0].id for node in tree.body if isinstance(node, ast.Assign)}
-    # REPO_ROOT is a helper and CONFIG_PATH names the file itself.
-    assert sc.QC_PARAMETERS == names - {"REPO_ROOT", "CONFIG_PATH"}
+    # REPO_ROOT is a helper, CONFIG_PATH names the file itself and
+    # SCHEMA_ALIASES_CONFIG names the run-wide alias file.
+    assert sc.QC_PARAMETERS == names - {"REPO_ROOT", "CONFIG_PATH", "SCHEMA_ALIASES_CONFIG"}
 
 
 def test_unknown_stage_is_rejected() -> None:

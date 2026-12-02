@@ -18,6 +18,7 @@ and version-checked here too.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -31,6 +32,7 @@ __all__ = [
     "QC_PARAMETERS",
     "STAGES",
     "StageConfig",
+    "load_schema_aliases",
     "load_stage_config",
     "stage_defaults",
 ]
@@ -125,6 +127,17 @@ class StageConfig:
     warnings: List[str] = field(default_factory=list)
     crm_certified_values: Optional[Dict[str, float]] = None
     crm_values_source: Optional[str] = None
+    schema_aliases: Dict[str, List[str]] = field(default_factory=dict)
+    aliases_source: Optional[str] = None
+    aliases_sha256: Optional[str] = None
+
+    def aliases_provenance(self) -> Dict[str, Any]:
+        """The user alias file this Stage used, for the run manifest."""
+        return {
+            "source": self.aliases_source,
+            "sha256": self.aliases_sha256,
+            "aliases": deepcopy(self.schema_aliases),
+        }
 
     def load_crm_values(self, path: str | Path) -> Dict[str, float]:
         """Load Stage QC's CRM Certified values file, with the version check.
@@ -144,15 +157,56 @@ class StageConfig:
         return self.crm_certified_values
 
 
+def load_schema_aliases(
+    path: Optional[str | Path],
+) -> tuple[Dict[str, List[str]], Optional[str], Optional[str], List[str]]:
+    """Load and check a user schema alias file (``schema_aliases.yaml``).
+
+    The file may hold only ``compatible_pipeline_version`` and ``aliases``,
+    a mapping of canonical column to a list of archive headers (see
+    ``schema.validate_user_aliases``). ``path`` None or None-like means no
+    file. Returns ``(aliases, resolved path, sha256 of the file, warnings)``.
+    Raises ``SystemExit`` naming the file for any problem.
+    """
+    from .schema import validate_user_aliases
+
+    source = _optional_path(path)
+    warnings: List[str] = []
+    if source is None:
+        return {}, None, None, warnings
+    user = _read_mapping(Path(source))
+    _check_version(user, source, warnings)
+    unknown = sorted(set(user) - {VERSION_KEY, "aliases"})
+    if unknown:
+        _fail(f"{source}: unknown key(s) {unknown}. Allowed keys: {sorted({VERSION_KEY, 'aliases'})}.")
+    aliases = validate_user_aliases(user.get("aliases"), source)
+    sha256 = hashlib.sha256(Path(source).read_bytes()).hexdigest()
+    return aliases, source, sha256, warnings
+
+
+# The config key each Stage reads its column aliases from; Stages not listed
+# do not resolve aliases.
+_ALIAS_KEYS = {
+    "stage1a": "canonical_candidates",
+    "stage2": "canonical_aliases",
+    "stage3": "canonical_aliases",
+    "stage4": "canonical_aliases",
+}
+
+
 def load_stage_config(
     stage: str,
     path: Optional[str | Path] = None,
+    aliases_path: Optional[str | Path] = None,
 ) -> StageConfig:
     """Resolve one Stage's config: built-in defaults <- the Stage's own file.
 
     ``path`` may be None or a None-like string ("", "None", "null") for no
     file. Stage QC's CRM Certified values are loaded with
     ``StageConfig.load_crm_values`` once the notebook has resolved their path.
+    ``aliases_path`` is the optional user schema alias file
+    (:func:`load_schema_aliases`). Its aliases are kept on the result and
+    appended after the built-in aliases of every Stage that resolves aliases.
 
     Raises ``SystemExit`` with a message naming the file for an
     unreadable file, an unknown key, or a failed version check.
@@ -171,6 +225,14 @@ def load_stage_config(
 
     config = deep_update(defaults, user)
 
+    aliases, aliases_source, aliases_sha256, alias_warnings = load_schema_aliases(aliases_path)
+    warnings.extend(alias_warnings)
+    if aliases and stage in _ALIAS_KEYS:
+        from .schema import merge_user_aliases
+
+        key = _ALIAS_KEYS[stage]
+        config[key] = merge_user_aliases(config.get(key, {}), aliases)
+
     range_policy = None
     if _RANGE_DEFAULTS[stage] is not None:
         overrides = user.get("range_policy", {})
@@ -180,7 +242,14 @@ def load_stage_config(
             _fail(f"{source}: invalid range_policy: {exc}")
 
     return StageConfig(
-        stage=stage, config=config, range_policy=range_policy, source=source, warnings=warnings
+        stage=stage,
+        config=config,
+        range_policy=range_policy,
+        source=source,
+        warnings=warnings,
+        schema_aliases=aliases,
+        aliases_source=aliases_source,
+        aliases_sha256=aliases_sha256,
     )
 
 

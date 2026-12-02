@@ -21,7 +21,7 @@ import pandas as pd
 
 from . import row_roles
 from .common import die, first_existing, md_table_from_df, normalize_columns, utc_stamp
-from .schema import DEFAULT_CONFIG
+from .schema import DEFAULT_CONFIG, check_user_alias_conflicts
 from .stage_result import StageResult, json_text, package_versions
 
 if TYPE_CHECKING:
@@ -1233,6 +1233,9 @@ def run(
         if dcol in df.columns:
             df[dcol] = pd.to_datetime(df[dcol], errors="coerce", utc=True)
 
+    # User aliases are checked before precedence coalescing so a conflict
+    # with a preserved raw column stops the run instead of only warning.
+    check_user_alias_conflicts(df, stage_config.schema_aliases, after_stage1a=True)
     df, alias_resolution = materialize_canonical_aliases(df, config["canonical_aliases"], notes)
     ensure_required_columns(df, required_cols)
 
@@ -1269,6 +1272,7 @@ def run(
         "input_csv": source,
         "config_source": stage_config.source,
         "config_warnings": list(stage_config.warnings),
+        "schema_aliases": stage_config.aliases_provenance(),
         "parameters": {"DEPTH_ROUND_DECIMALS": depth_round_decimals},
         "alias_resolution": alias_resolution,
         "duplicate_keys_used": dup_keys_used,

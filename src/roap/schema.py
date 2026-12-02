@@ -22,7 +22,12 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import pandas as pd
 
 from . import row_roles
-from .common import die, first_existing, load_config as load_generic_config
+from .common import (
+    canonical_colname,
+    die,
+    first_existing,
+    load_config as load_generic_config,
+)
 
 __all__ = [
     "DEFAULT_CONFIG",
@@ -34,6 +39,12 @@ __all__ = [
     "normalize_carbonate_unit",
     "coalesce_aliases_for_canonical",
     "build_canonical_action_map",
+    "resolve_aliases",
+    "NOT_SYNONYMS",
+    "QC_RAW_SYNONYMS",
+    "validate_user_aliases",
+    "merge_user_aliases",
+    "check_user_alias_conflicts",
     "apply_canonical_schema",
     "add_canonical_presence_flags",
     "build_canonical_inventory",
@@ -770,32 +781,32 @@ def build_canonical_action_map(
     return actions, source_lookup
 
 
-def apply_canonical_schema(
+def resolve_aliases(
     df: pd.DataFrame,
-    config: Dict[str, Any],
-    preserve_original_columns: bool = True,
+    candidates: Dict[str, Sequence[str]],
+    conflict_groups: Optional[Dict[str, List[List[str]]]] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, Dict[str, str]]:
-    """Resolve aliases, normalise units and scales, and add provenance columns.
+    """Add one column per canonical name, coalesced row by row from its aliases.
 
-    Original columns are currently always preserved. The preserve_original_columns
-    argument is retained for backward compatible call signatures.
+    ``candidates`` maps each canonical column to its aliases in priority
+    order. Original columns are kept unchanged; the canonical column is added
+    (or refilled) next to them. Aliases in the same ``conflict_groups`` group
+    that hold different values stop the run.
 
     Returns:
-        (new_df, audit_df, source_lookup)
+        (new_df, audit_df, source_lookup), where audit_df has one row per
+        canonical column and source_lookup maps it to its source column(s).
     """
-    del preserve_original_columns
-
     out = df.copy()
     actions: List[Dict[str, str]] = []
     source_lookup: Dict[str, str] = {}
-    conflict_alias_groups = config.get("conflict_check_alias_groups", {})
 
-    for canonical, candidates in config.get("canonical_candidates", {}).items():
+    for canonical, aliases in candidates.items():
         best_value, best_source = coalesce_aliases_for_canonical(
             out,
             canonical=canonical,
-            candidates=list(candidates),
-            conflict_alias_groups=conflict_alias_groups,
+            candidates=list(aliases),
+            conflict_alias_groups=conflict_groups or {},
         )
 
         out[canonical] = best_value
@@ -821,6 +832,30 @@ def apply_canonical_schema(
                 "n_source_columns": str(len(unique_sources)),
             }
         )
+
+    return out, pd.DataFrame(actions), source_lookup
+
+
+def apply_canonical_schema(
+    df: pd.DataFrame,
+    config: Dict[str, Any],
+    preserve_original_columns: bool = True,
+) -> Tuple[pd.DataFrame, pd.DataFrame, Dict[str, str]]:
+    """Resolve aliases, normalise units and scales, and add provenance columns.
+
+    Original columns are currently always preserved. The preserve_original_columns
+    argument is retained for backward compatible call signatures.
+
+    Returns:
+        (new_df, audit_df, source_lookup)
+    """
+    del preserve_original_columns
+
+    out, audit_df, source_lookup = resolve_aliases(
+        df,
+        config.get("canonical_candidates", {}),
+        config.get("conflict_check_alias_groups", {}),
+    )
 
     for canonical in config.get("canonical_candidates", {}).keys():
         if canonical not in out.columns:
@@ -865,8 +900,160 @@ def apply_canonical_schema(
         if value_col in out.columns:
             out.loc[_series_has_value(out[value_col]), role_col] = role_value
 
-    audit_df = pd.DataFrame(actions)
     return out, audit_df, source_lookup
+
+
+# =============================================================================
+# User schema aliases (configs/schema_aliases.yaml, #15)
+# =============================================================================
+
+# Built-in aliases that hold a corrected or differently derived value, not the
+# raw measurement. They are never compared with an archive alias and never
+# substituted for a raw Stage QC input.
+NOT_SYNONYMS = frozenset(
+    {
+        "ta_corrected_umolkg",
+        "ta_corrected",
+        "ph_corrected_from_phstd",
+        "pH_corrected_from_std",
+        "dic_measured_umol_kg",
+    }
+)
+
+# Raw-input columns Stage QC may fall back to when its configured column is
+# missing, keyed by the QC parameter and its canonical. Corrected and derived
+# names are deliberately absent.
+QC_RAW_SYNONYMS: Dict[str, Tuple[str, List[str]]] = {
+    "TA_COL": ("ta_umol_kg", ["ta", "TA", "ta_umol_kg", "ta_umolkg"]),
+    "PH_COL": ("ph_observed", ["ph_observed", "pH_lab", "ph_lab", "pH", "ph"]),
+    "PH_TEMP_COL": (
+        "temperature_measurement_c",
+        ["temperature_measurement_c", "temp_measurement_c", "temp_lab", "temperature_lab_c"],
+    ),
+    "SAMPLE_TAG_COL": ("record_id", ["sample_tag"]),
+}
+
+
+def _key(name: str) -> str:
+    return canonical_colname(name)
+
+
+_NOT_SYNONYM_KEYS = frozenset(_key(n) for n in NOT_SYNONYMS)
+
+
+def validate_user_aliases(aliases: Any, source: str) -> Dict[str, List[str]]:
+    """Check a user ``aliases:`` mapping and return it as ``{canonical: [alias, ...]}``.
+
+    Each key must be a canonical column and each value a list of non-empty
+    strings. Aliases are compared the way columns are looked up (case and
+    punctuation ignored, see ``common.canonical_colname``): an alias may not
+    match a canonical name, any built-in alias, or another user alias.
+    Raises ``SystemExit`` naming ``source`` on the first problem.
+    """
+
+    def fail(message: str) -> None:
+        raise SystemExit(f"ERROR: {source}: {message}")
+
+    if aliases is None:
+        return {}
+    if not isinstance(aliases, dict):
+        fail(f"'aliases' must be a mapping of canonical column to a list, got {type(aliases).__name__}.")
+
+    builtin = DEFAULT_CONFIG["canonical_candidates"]
+    owners: Dict[str, str] = {}
+    for canonical, candidates in builtin.items():
+        for name in [canonical, *candidates]:
+            owners.setdefault(_key(name), f"built-in {name!r} of {canonical!r}")
+
+    out: Dict[str, List[str]] = {}
+    for canonical, values in aliases.items():
+        if canonical not in builtin:
+            fail(f"unknown canonical column {canonical!r}. Known: {sorted(builtin)}.")
+        if values is None:
+            values = []
+        if not isinstance(values, list):
+            fail(f"aliases for {canonical!r} must be a list, got {type(values).__name__}.")
+        out[canonical] = []
+        for value in values:
+            if not isinstance(value, str) or not value.strip():
+                fail(f"aliases for {canonical!r} must be non-empty strings, got {value!r}.")
+            alias = value.strip()
+            key = _key(alias)
+            if not key:
+                fail(f"alias {alias!r} for {canonical!r} has no letters or digits.")
+            if key in owners:
+                fail(
+                    f"alias {alias!r} for {canonical!r} matches {owners[key]} "
+                    "(column lookup ignores case and punctuation)."
+                )
+            owners[key] = f"user alias {alias!r} of {canonical!r}"
+            out[canonical].append(alias)
+    return {canonical: names for canonical, names in out.items() if names}
+
+
+def merge_user_aliases(
+    alias_map: Dict[str, List[str]], user_aliases: Dict[str, List[str]]
+) -> Dict[str, List[str]]:
+    """Return ``alias_map`` with each user alias appended after the built-ins."""
+    merged = {canonical: list(names) for canonical, names in alias_map.items()}
+    for canonical, names in user_aliases.items():
+        merged[canonical] = [*merged.get(canonical, [canonical]), *names]
+    return merged
+
+
+def _may_be_corrected(canonical: str) -> bool:
+    """True when Stage 1A may fill ``canonical`` from a corrected value."""
+    names = DEFAULT_CONFIG["canonical_candidates"].get(canonical, [])
+    return any(_key(name) in _NOT_SYNONYM_KEYS for name in names)
+
+
+def _resolved_columns(df: pd.DataFrame, names: Sequence[str]) -> List[str]:
+    found: List[str] = []
+    for name in names:
+        col = first_existing(df, [name])
+        if col is not None and col not in found:
+            found.append(col)
+    return found
+
+
+def check_user_alias_conflicts(
+    df: pd.DataFrame,
+    user_aliases: Dict[str, List[str]],
+    *,
+    after_stage1a: bool,
+) -> None:
+    """Stop when a user alias and a raw synonym of its canonical disagree.
+
+    Each canonical with user aliases is checked on the columns the aliases and
+    its raw built-in synonyms resolve to (corrected names in ``NOT_SYNONYMS``
+    are left out). Before Stage 1A the canonical column is raw input and takes
+    part. After Stage 1A, a canonical that may hold a corrected value (its
+    built-ins include a ``NOT_SYNONYMS`` member, e.g. ``ta_umol_kg``) is left
+    out: the physical column it resolves to is dropped, whatever spelling
+    reached it. Such a canonical with no preserved raw comparator is
+    therefore not checked on resumed runs (see configs/schema_aliases.yaml).
+    """
+    builtin = DEFAULT_CONFIG["canonical_candidates"]
+    for canonical, aliases in user_aliases.items():
+        alias_cols = _resolved_columns(df, aliases)
+        if not alias_cols:
+            continue
+        raw_names = [n for n in [canonical, *builtin.get(canonical, [])] if _key(n) not in _NOT_SYNONYM_KEYS]
+        raw_cols = [c for c in _resolved_columns(df, raw_names) if c not in alias_cols]
+        if after_stage1a and _may_be_corrected(canonical):
+            canonical_col = first_existing(df, [canonical])
+            raw_cols = [c for c in raw_cols if c != canonical_col]
+        group = alias_cols + raw_cols
+        for i, left in enumerate(group):
+            for right in group[i + 1:]:
+                conflict = _values_conflict(df[left], df[right])
+                if conflict.any():
+                    rows = conflict[conflict].index[:5].tolist()
+                    raise SystemExit(
+                        f"ERROR: Conflicting aliases for canonical column {canonical!r}: "
+                        f"{left!r} and {right!r} hold different values. "
+                        f"Example row indexes: {rows}"
+                    )
 
 
 # =============================================================================

@@ -40,6 +40,7 @@ _STAGES: Dict[str, tuple] = {
     "08": ("08_stage4", "oa_stage4_outputs"),
 }
 _CRM_VALUES_FILE = "crm_certified_values.yaml"
+_ALIASES_STEM = "schema_aliases"
 
 
 def _stage_config_path(config_dir: Optional[Path], stem: str, log: Callable[[str], None]) -> Optional[str]:
@@ -191,8 +192,9 @@ def run_pipeline(
     Writes each Stage under ``out_root/oa_*_outputs`` and a run bundle
     (``run_bundle_manifest.json``) under ``runs_dir``, which defaults to
     ``out_root/runs/<UTC timestamp>``. ``config_dir`` may hold one file per
-    Stage (``02_ta_ph_qc.yaml`` ... ``08_stage4.yaml``, or ``.yml``/``.json``)
-    and ``crm_certified_values.yaml``. ``start_from`` ("02", "04" ... "08")
+    Stage (``02_ta_ph_qc.yaml`` ... ``08_stage4.yaml``, or ``.yml``/``.json``),
+    ``crm_certified_values.yaml`` and ``schema_aliases.yaml``, the user
+    column aliases every Stage reads. ``start_from`` ("02", "04" ... "08")
     skips earlier Stages and reads their outputs from ``out_root``.
 
     Returns ``{"out_root", "runs_dir", "stages": {stage id: output dir},
@@ -231,12 +233,15 @@ def run_pipeline(
     # notebook 02). Resolve it once so the QC read, the manifest and the
     # Stage 1A handoff agree, also for ``--start-from 04``. Runs starting
     # at 05 or later use neither, so they never load the QC config.
+    # One user schema alias file for the whole run, shared by every Stage.
+    aliases_path = _stage_config_path(cfg_dir, _ALIASES_STEM, lambda _msg: None)
+
     qc_cfg = None
     qc_sheet = sheet
     if "02" in todo or "04" in todo:
         qc_cfg_path = _stage_config_path(cfg_dir, _STAGES["02"][0], lambda _msg: None)
         if start_from == "02" or qc_cfg_path:
-            qc_cfg = load_stage_config("qc", qc_cfg_path)
+            qc_cfg = load_stage_config("qc", qc_cfg_path, aliases_path)
             qc_sheet = _qc_sheet(qc_cfg, sheet)
 
     for stage in todo:
@@ -267,7 +272,7 @@ def run_pipeline(
                 f"Stage {stage}",
             )
         stage_name = {"04": "stage1a", "05": "stage1b", "06": "stage2", "07": "stage3", "08": "stage4"}[stage]
-        cfg = load_stage_config(stage_name, cfg_path)
+        cfg = load_stage_config(stage_name, cfg_path, aliases_path)
         for warning in cfg.warnings:
             log(f"WARNING: {warning}")
         df = pd.read_csv(input_csv)

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
 
 import pandas as pd
 
@@ -26,7 +26,9 @@ from . import row_roles
 from .common import (
     as_bool,
     build_corrections_table,
+    canonical_colname,
     die,
+    first_existing,
     fmt,
     html_table,
     is_none_like,
@@ -47,6 +49,7 @@ __all__ = [
     "NOTEBOOK",
     "QC_RUN_DEFAULTS",
     "anchor_manifest_paths",
+    "resolve_qc_column",
     "qc_run_parameters",
     "run",
     # Reference data
@@ -1663,6 +1666,47 @@ def qc_run_parameters(params: Optional[Mapping[str, Any]] = None) -> Dict[str, A
     return p
 
 
+def resolve_qc_column(
+    df: pd.DataFrame,
+    param: str,
+    configured: str,
+    user_aliases: Optional[Mapping[str, List[str]]] = None,
+) -> str:
+    """The column Stage QC reads for ``param`` (``TA_COL``, ``PH_COL``, ...).
+
+    The configured name wins when it matches a column. Otherwise, when the
+    configured name is one of the parameter's raw-input synonyms
+    (``schema.QC_RAW_SYNONYMS`` plus the user aliases of its canonical),
+    exactly one column of that group must be present and is used. Corrected
+    and derived columns are never substituted. Zero or several candidates,
+    or a configured name outside the group that matches nothing, stop the run.
+    """
+    from .schema import QC_RAW_SYNONYMS
+
+    found = first_existing(df, [configured])
+    if found is not None:
+        return found
+    canonical, synonyms = QC_RAW_SYNONYMS[param]
+    group = [*synonyms, *(user_aliases or {}).get(canonical, [])]
+    if canonical_colname(configured) not in {canonical_colname(name) for name in group}:
+        return resolve_col(df, configured)
+    present: List[str] = []
+    for name in group:
+        col = first_existing(df, [name])
+        if col is not None and col not in present:
+            present.append(col)
+    if len(present) == 1:
+        return present[0]
+    raise SystemExit(
+        f"ERROR: {param} column {configured!r} not found, and "
+        + (
+            f"several raw synonyms are present: {present}. Set {param} to one of them."
+            if present
+            else f"none of its raw synonyms {group} is present. Available columns: {list(df.columns)}"
+        )
+    )
+
+
 def _max_abs(value: Any) -> Optional[float]:
     return None if is_none_like(value) or float(value) == 0 else float(value)
 
@@ -1704,7 +1748,7 @@ def run(
         "PH_BUFFER": p["PH_BUFFER"],
         "STANDARD_TAG_PREFIX": prefixes["STANDARD"],
     }
-    tag_param = p["SAMPLE_TAG_COL"]
+    user_aliases = stage_config.schema_aliases
 
     result = StageResult(
         stage="qc",
@@ -1713,11 +1757,22 @@ def run(
         bundle_name=NOTEBOOK,
     )
     sheet_summaries: Dict[str, Dict[str, Any]] = {}
+    resolved_columns: Dict[str, Dict[str, str]] = {}
 
     for sheet_name, raw in sheets.items():
         df = normalize_columns(raw)
         safe_sheet = safe_sheet_name(str(sheet_name))
         root = f"sheet_{safe_sheet}"
+        # Each sheet may use different headers, so the columns are resolved
+        # per sheet and recorded in the manifest.
+        used = ["SAMPLE_TAG_COL"]
+        if p["CRM_CORRECT_TA"]:
+            used.append("TA_COL")
+        if p["PHSTD_QC"]:
+            used += ["PH_COL", "PH_TEMP_COL"]
+        cols = {param: resolve_qc_column(df, param, p[param], user_aliases) for param in used}
+        resolved_columns[str(sheet_name)] = cols
+        tag_param = cols["SAMPLE_TAG_COL"]
 
         df_out = df.copy()
         # Decide each row's role once, from the Tag prefix (ADR-0006); every
@@ -1732,7 +1787,7 @@ def run(
         if p["CRM_CORRECT_TA"]:
             df_out, crm_qc, ta_corr_table, ta_summary = apply_ta_crm_correction(
                 df=df_out,
-                ta_col=p["TA_COL"],
+                ta_col=cols["TA_COL"],
                 sample_tag_col=tag_param,
                 crm_batch=p["CRM_BATCH"],
                 crm_ta_override=p["CRM_TA_OVERRIDE"],
@@ -1752,7 +1807,7 @@ def run(
                 sheet_name=str(sheet_name),
                 params=report_params,
                 ta_summary=ta_summary,
-                ta_col_used=resolve_col(df, p["TA_COL"]),
+                ta_col_used=cols["TA_COL"],
                 sample_tag_col_used=resolve_col(df, tag_param),
                 group_by=p["GROUP_BY"],
             )
@@ -1771,8 +1826,8 @@ def run(
             df_out, phstd_qc, ph_corr_table, ph_summary = apply_ph_standard_qc_and_correction(
                 df=df_out,
                 buffer=p["PH_BUFFER"],
-                ph_col=p["PH_COL"],
-                temp_col=p["PH_TEMP_COL"],
+                ph_col=cols["PH_COL"],
+                temp_col=cols["PH_TEMP_COL"],
                 sample_tag_col=tag_param,
                 group_by=p["GROUP_BY"],
                 mad_k=float(p["PH_MAD_K"]),
@@ -1835,6 +1890,8 @@ def run(
             "parameter_keys": sorted((stage_config.config.get("parameters") or {}).keys()),
             "warnings": list(stage_config.warnings),
         },
+        "schema_aliases": stage_config.aliases_provenance(),
+        "resolved_columns": resolved_columns,
         "parameters": {
             **p,
             "CRM_VALUES_SOURCE": "yaml_file" if crm_values is not None else "in_code_fallback",
