@@ -1628,6 +1628,6 @@ codes. Does NOT rebuild chemistry or overwrite Stage 3 QC flags.
         texts={"logs/effective_config.json": json_text(config)},
         manifest=manifest,
         input_file=source,
-        config_files=[stage_config.source],
+        config_files=[stage_config.source, stage_config.aliases_source],
         bundle_name=NOTEBOOK,
     )

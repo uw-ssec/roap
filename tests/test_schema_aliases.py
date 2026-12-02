@@ -398,3 +398,150 @@ def test_stage1a_stops_on_raw_ta_conflict(tmp_path) -> None:
     xlsx = _write_workbook(tmp_path / "conflict.xlsx", {"oa_data": frame})
     with pytest.raises(SystemExit, match="'Alk_Total' and 'ta'"):
         run_pipeline(xlsx, tmp_path / "out", _config_dir(tmp_path), log=_quiet)
+
+
+# =============================================================================
+# Scale and unit metadata: equivalent spellings agree, different values stop
+# =============================================================================
+
+# (canonical, example column it replaces, archive header, archive value
+# equivalent to Stage 1A's normalised form, genuinely different value)
+METADATA_CASES = {
+    "ph_scale": ("ph_scale_observed", "ph_scale_observed", "ArchiveScale", "Total", "Free"),
+    "ta_units": ("ta_units", "ta_units", "ArchiveUnit", "umol/kg", "mmol/kg"),
+}
+
+
+def _metadata_frame(case: str) -> pd.DataFrame:
+    _canonical, column, header, value, _other = METADATA_CASES[case]
+    frame = _archive_frame().drop(columns=[column])
+    frame[header] = value
+    return frame
+
+
+def _metadata_aliases(case: str) -> dict:
+    canonical, _column, header, _value, _other = METADATA_CASES[case]
+    return {**ALIASES, canonical: [header]}
+
+
+@pytest.fixture(scope="module", params=sorted(METADATA_CASES))
+def metadata_run(request, tmp_path_factory):
+    case = request.param
+    tmp = tmp_path_factory.mktemp(f"metadata_{case}")
+    xlsx = _write_workbook(tmp / "archive.xlsx", {"oa_data": _metadata_frame(case)})
+    cfg_dir = _config_dir(tmp, _metadata_aliases(case))
+    out = tmp / "out"
+    result = run_pipeline(xlsx, out, cfg_dir, log=_quiet)
+    return {"case": case, "xlsx": xlsx, "cfg": cfg_dir, "out": out, "result": result}
+
+
+def test_equivalent_metadata_spelling_passes_the_whole_run(metadata_run) -> None:
+    """Stage 1A normalises the canonical; the preserved archive spelling agrees."""
+    canonical, _column, header, value, _other = METADATA_CASES[metadata_run["case"]]
+    assert metadata_run["result"]["final"] is not None
+    samples = pd.read_csv(metadata_run["out"] / "oa_stage1b_outputs" / "data" / "analysis_ready_samples.csv")
+    assert (samples[header] == value).all()
+    assert (samples[canonical] != value).all()  # normalised spelling differs
+
+
+def test_equivalent_metadata_spelling_passes_on_resume(metadata_run) -> None:
+    result = run_pipeline(
+        metadata_run["xlsx"], metadata_run["out"], metadata_run["cfg"], start_from="06", log=_quiet
+    )
+    assert result["final"] is not None
+
+
+def test_different_metadata_stops_on_resume(metadata_run, tmp_path) -> None:
+    canonical, _column, header, _value, other = METADATA_CASES[metadata_run["case"]]
+    out = tmp_path / "out"
+    shutil.copytree(metadata_run["out"], out)
+    samples = out / "oa_stage1b_outputs" / "data" / "analysis_ready_samples.csv"
+    df = pd.read_csv(samples)
+    df[header] = other
+    df.to_csv(samples, index=False)
+    with pytest.raises(SystemExit, match=f"'{header}' and '{canonical}'"):
+        run_pipeline(metadata_run["xlsx"], out, metadata_run["cfg"], start_from="06", log=_quiet)
+
+
+@pytest.mark.parametrize("case", sorted(METADATA_CASES))
+def test_different_metadata_stops_at_stage1a(case, tmp_path) -> None:
+    canonical, column, header, _value, other = METADATA_CASES[case]
+    frame = _archive_frame()  # keeps the example's own canonical column
+    frame[header] = other
+    assert (frame[column].astype(str).str.strip() != other).all()
+    xlsx = _write_workbook(tmp_path / "conflict.xlsx", {"oa_data": frame})
+    with pytest.raises(SystemExit, match=f"'{header}' and '{canonical}'"):
+        run_pipeline(xlsx, tmp_path / "out", _config_dir(tmp_path, _metadata_aliases(case)), log=_quiet)
+
+
+@pytest.mark.parametrize("case", sorted(METADATA_CASES))
+def test_equivalent_metadata_spelling_agrees_before_and_after_stage1a(case) -> None:
+    canonical, _column, header, value, other = METADATA_CASES[case]
+    normalised = {"ph_scale": "total", "ta_units": "umol kg-1"}[case]
+    df = pd.DataFrame({header: [value, value], canonical: [normalised, value]})
+    for after in (False, True):
+        check_user_alias_conflicts(df, {canonical: [header]}, after_stage1a=after)
+    df[header] = [value, other]
+    for after in (False, True):
+        with pytest.raises(SystemExit, match=f"'{header}' and '{canonical}'"):
+            check_user_alias_conflicts(df, {canonical: [header]}, after_stage1a=after)
+
+
+# =============================================================================
+# Stage bundles record the alias file (notebooks run by hand)
+# =============================================================================
+
+
+def _verify_bundle(out_dir: Path) -> dict:
+    import subprocess
+
+    proc = subprocess.run(
+        ["roap", "verify-bundle", str(out_dir), "--json"], capture_output=True, text=True, encoding="utf-8"
+    )
+    report = json.loads(proc.stdout)
+    return {
+        "returncode": proc.returncode,
+        "aliases": [c["status"] for c in report["checks"] if Path(c["path"]).name == "schema_aliases.yaml"],
+    }
+
+
+def _stage_inputs(out: Path) -> dict:
+    derived = sorted((out / "oa_prelim_data__qc_outputs").glob("**/data/derived.csv"))
+    assert len(derived) == 1
+    return {
+        "stage1a": derived[0],
+        "stage2": out / "oa_stage1b_outputs" / "data" / "analysis_ready_samples.csv",
+        "stage3": out / "oa_stage2_outputs" / "data" / "enhanced.csv",
+        "stage4": out / "oa_stage3_outputs" / "data" / "enhanced.csv",
+    }
+
+
+@pytest.mark.parametrize("stage", ["qc", "stage1a", "stage2", "stage3", "stage4"])
+def test_stage_bundle_verifies_the_alias_file(archive_run, stage, tmp_path) -> None:
+    """Changed or missing alias files fail verify-bundle for every consuming stage."""
+    from roap import stage1a, stage3, stage4
+    from roap.stage_result import write_stage_result
+
+    aliases = _write_aliases(tmp_path / "schema_aliases.yaml", ALIASES)
+    config = {"qc": CONFIGS / "02_ta_ph_qc.yaml", "stage3": CONFIGS / "07_stage3.yaml",
+              "stage4": CONFIGS / "08_stage4.yaml"}.get(stage)
+    cfg = load_stage_config(stage, config, aliases)
+    if stage == "qc":
+        cfg.load_crm_values(CONFIGS / "crm_certified_values.yaml")
+        source = _write_workbook(tmp_path / "archive.xlsx", {"oa_data": _archive_frame()})
+        result = qc_ta_ph.run({"oa_data": _archive_frame()}, cfg, source=str(source))
+    else:
+        source = _stage_inputs(archive_run["out"])[stage]
+        runner = {"stage1a": stage1a.run, "stage2": stage2.run, "stage3": stage3.run, "stage4": stage4.run}[stage]
+        result = runner(pd.read_csv(source), cfg, source=str(source))
+    assert str(aliases.resolve()) in [str(Path(p).resolve()) for p in result.config_files if p]
+
+    out_dir = tmp_path / "out"
+    write_stage_result(result, out_dir, parquet=False, bundle=True)
+    ok = _verify_bundle(out_dir)
+    assert ok == {"returncode": 0, "aliases": ["ok"]}
+
+    aliases.write_text(aliases.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8")
+    assert _verify_bundle(out_dir) == {"returncode": 1, "aliases": ["mismatch"]}
+    aliases.unlink()
+    assert _verify_bundle(out_dir) == {"returncode": 1, "aliases": ["missing"]}

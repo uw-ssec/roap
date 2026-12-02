@@ -1016,6 +1016,24 @@ def _resolved_columns(df: pd.DataFrame, names: Sequence[str]) -> List[str]:
     return found
 
 
+# Metadata canonicals whose equivalent spellings Stage 1A rewrites to one
+# form ("Total" -> "total", "umol/kg" -> "umol kg-1"). The alias conflict
+# check compares them after the same normalisation, so a preserved archive
+# spelling never conflicts with Stage 1A's normalised canonical value.
+_ALIAS_VALUE_NORMALIZERS = {
+    "ta_units": normalize_ta_units,
+    "ph_scale_observed": normalize_ph_scale,
+    "ph_scale_calculated": normalize_ph_scale,
+}
+
+
+def _alias_values(df: pd.DataFrame, col: str, canonical: str) -> pd.Series:
+    normalizer = _ALIAS_VALUE_NORMALIZERS.get(canonical)
+    if normalizer is None:
+        return df[col]
+    return df[col].map(normalizer).astype("string")
+
+
 def check_user_alias_conflicts(
     df: pd.DataFrame,
     user_aliases: Dict[str, List[str]],
@@ -1032,6 +1050,8 @@ def check_user_alias_conflicts(
     out: the physical column it resolves to is dropped, whatever spelling
     reached it. Such a canonical with no preserved raw comparator is
     therefore not checked on resumed runs (see configs/schema_aliases.yaml).
+    Scale and unit metadata are compared after their field normaliser, so
+    equivalent spellings agree and genuinely different values still stop.
     """
     builtin = DEFAULT_CONFIG["canonical_candidates"]
     for canonical, aliases in user_aliases.items():
@@ -1046,7 +1066,9 @@ def check_user_alias_conflicts(
         group = alias_cols + raw_cols
         for i, left in enumerate(group):
             for right in group[i + 1:]:
-                conflict = _values_conflict(df[left], df[right])
+                conflict = _values_conflict(
+                    _alias_values(df, left, canonical), _alias_values(df, right, canonical)
+                )
                 if conflict.any():
                     rows = conflict[conflict].index[:5].tolist()
                     raise SystemExit(

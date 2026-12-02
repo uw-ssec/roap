@@ -1753,7 +1753,7 @@ def run(
     result = StageResult(
         stage="qc",
         input_file=source,
-        config_files=[stage_config.source, stage_config.crm_values_source],
+        config_files=[stage_config.source, stage_config.crm_values_source, stage_config.aliases_source],
         bundle_name=NOTEBOOK,
     )
     sheet_summaries: Dict[str, Dict[str, Any]] = {}

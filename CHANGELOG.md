@@ -27,8 +27,11 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   kept, and the loader rejects unknown canonicals, non-string entries and any
   alias that collides (ignoring case and punctuation) with a canonical name, a
   built-in alias or another user alias. A user alias that disagrees with a raw
-  synonym of its canonical stops the run at Stage 1A and at Stages 2-4. Each
-  Stage's manifest records the file's path, sha256 and aliases.
+  synonym of its canonical stops the run at Stage 1A and at Stages 2-4; pH scale
+  and TA unit labels are compared after normalisation, so `Total` agrees with
+  `total` and `umol/kg` with `umol kg-1`. Each Stage's manifest records the
+  file's path, sha256 and aliases, and a stage notebook's run bundle lists the
+  file so `roap verify-bundle` catches it changing or going missing.
   `schema.resolve_aliases` is the alias step `apply_canonical_schema` uses (#15)
 
 ### Changed
