@@ -33,6 +33,12 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   file's path, sha256 and aliases, and a stage notebook's run bundle lists the
   file so `roap verify-bundle` catches it changing or going missing.
   `schema.resolve_aliases` is the alias step `apply_canonical_schema` uses (#15)
+- `docs/schema-deviations.md` compares every canonical column with Frontiers
+  2021 Table 1 as compatible, conditional, a deviation or ROAP-only, and lists
+  the Table 1 headers ROAP doesn't carry. It records the known gaps: per-litre
+  oxygen and nutrients, calculated values and their provenance, measured DIC
+  (#114) and aliases on a resumed run. `tests/test_frontiers_schema_audit.py`
+  fails when a canonical column or Table 1 header is missing from the page (#15)
 
 ### Changed
 
@@ -53,6 +59,10 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
 
 ### Fixed
 
+- `knowledge/domain/data-standards.md` no longer maps Frontiers headers to the
+  wrong ROAP columns. There is no `chlorophyll_umol_l` column, Table 1 oxygen
+  and nutrients are per kilogram, `DIC` is measured rather than calculated, and
+  `pH_T_measured` needs the total scale and a spectrophotometric method (#15)
 - Stage 1B stores `is_sample_row` as a boolean again, so CRM and standard rows
   are no longer treated as samples and no longer get
   `flag_core_chemistry_missing` (#47)
