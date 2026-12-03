@@ -132,6 +132,7 @@ outputs/<run>/
 ├── oa_stage3_outputs/
 └── oa_stage4_outputs/
     ├── data/analysis_ready.csv    # final deliverable
+    ├── data/analysis_ready_export.csv  # Sample rows, 0-9 QC flags, -999 for missing
     ├── reports/report.md          # stages 1A–4 each write a report
     └── run_bundle_manifest.json   # each stage writes a manifest
 

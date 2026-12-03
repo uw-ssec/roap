@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 import pandas as pd
 
 from . import row_roles
+from .qc_flag_export import build_qc_flag_export
 from .common import (
     empty_float_series,
     empty_string_series,
@@ -1522,6 +1523,15 @@ def run(
         required_analysis_missing_idx=analysis_missing.index,
     )
 
+    # The Frontiers 2021 QC-flag export (#16): Sample rows only, so it needs
+    # the row roles Stage QC decides. Inputs written before row_role existed
+    # get no export, and the run goes on as before.
+    data = {"data/analysis_ready.csv": df}
+    if row_roles.ROW_ROLE_COL in df.columns:
+        data["data/analysis_ready_export.csv"] = build_qc_flag_export(df, range_summary, range_flags_df)
+    else:
+        notes.append("No row_role column, so the QC-flag export was not written.")
+
     status_counts = (
         df["analysis_audit_status"].value_counts(dropna=False).rename_axis("status").reset_index(name="count")
     )
@@ -1598,6 +1608,7 @@ codes. Does NOT rebuild chemistry or overwrite Stage 3 QC flags.
 
 ## Main outputs
 - analysis-ready CSV: `data/analysis_ready.csv`
+- QC-flag export (Sample rows, 0-9 flags, -999 for missing): `data/analysis_ready_export.csv`
 - range_flags_long: `tables/range_flags_long.csv`
 - dic_species_audit: `tables/dic_species_audit.csv`
 """
@@ -1650,7 +1661,7 @@ codes. Does NOT rebuild chemistry or overwrite Stage 3 QC flags.
     )
     return StageResult(
         stage="stage4",
-        data={"data/analysis_ready.csv": df},
+        data=data,
         tables={
             "tables/column_inventory.csv": inventory_df,
             "tables/missingness_top40.csv": inventory_df.head(40),

@@ -132,6 +132,12 @@ def _non_default_config(tmp_path: Path, extra: str = ""):
     return load_stage_config("qc", path)
 
 
+def _sheets_without_sample_type() -> dict:
+    # The NOPE_* prefixes make the example's CRMs and Standards Samples, which
+    # its crm_or_sample labels would contradict (#17), so drop that column.
+    return {name: df.drop(columns="crm_or_sample") for name, df in _sheets().items()}
+
+
 def _summary(result) -> dict:
     return next(iter(result.manifest["sheet_summaries"].values()))
 
@@ -139,7 +145,7 @@ def _summary(result) -> dict:
 def test_run_applies_the_config_files_parameters(tmp_path) -> None:
     # A direct run(sheets, cfg) call must honour the config's parameters
     # block, not only notebook 02 (which also copies it into its globals).
-    result = qc_ta_ph.run(_sheets(), _non_default_config(tmp_path))
+    result = qc_ta_ph.run(_sheets_without_sample_type(), _non_default_config(tmp_path))
     rels = set(write_stage_result_to_memory(result))
     assert not any("/qc/" in rel or "phstd_" in rel or "ta_crm" in rel for rel in rels)
     info = _summary(result)
@@ -154,7 +160,7 @@ def test_config_file_parameters_override_params(tmp_path) -> None:
     # Same precedence as notebook 02: the file's parameters win over the
     # caller's (notebook) values; keys the file does not set come from params.
     result = qc_ta_ph.run(
-        _sheets(),
+        _sheets_without_sample_type(),
         _non_default_config(tmp_path),
         {"CRM_CORRECT_TA": True, "PHSTD_QC": True, "WRITE_PLOTS": False, "WRITE_HTML_TABLE": False},
     )

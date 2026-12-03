@@ -1,0 +1,2 @@
+crm_batch_used,parameter,unit,n,mean,sd,certified_value,mean_minus_certified,n_excluded
+213,TA,umol kg-1,4,2204.675,2.410221289978653,2203.56,1.1150000000002365,0
