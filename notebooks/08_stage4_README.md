@@ -159,7 +159,8 @@ the same run (#16), built by `roap.qc_flag_export.build_qc_flag_export`.
   duplicates, replicate conflicts, unknown solver or input pair, DIC audit not
   run) change no parameter flag and show only in the verdict columns.
 - No empty cell: a missing number is `-999`, missing text or date is the text
-  `-999`. A value is `-999` exactly when its flag is 9.
+  `-999`. A value is `-999` exactly when its flag is 9; an input value that is
+  already `-999` counts as missing.
 
 Known limits: measured DIC that a workbook supplies lands in the calculated DIC
 column (#114), so it is flagged 0. With the Stage 4 carbonate calculation on,

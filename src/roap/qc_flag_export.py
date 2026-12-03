@@ -8,7 +8,8 @@ config; ``analysis_ready.csv`` and the PASS/REVIEW/FAIL verdicts are unchanged.
 
 Flags (Frontiers 2021 Table 2), highest precedence first:
 
-- 9: the value is missing (blank, or text that does not parse as a number).
+- 9: the value is missing (blank, text that does not parse as a number, or
+  already -999).
 - 4: a check that makes the row FAIL today fired on this parameter.
 - 3: a check that makes the row REVIEW today fired on this parameter.
 - Base: a measured parameter is 2 when Stage 4's range check ran on its column
@@ -200,7 +201,10 @@ def _truthy(df: pd.DataFrame, name: str) -> pd.Series:
 def _numeric(df: pd.DataFrame, name: str) -> pd.Series:
     if name not in df.columns:
         return pd.Series(float("nan"), index=df.index)
-    return pd.to_numeric(df[name], errors="coerce")
+    values = pd.to_numeric(df[name], errors="coerce")
+    # A value already at the sentinel (a workbook that used the standard's
+    # -999) is missing too, so it is written as -999 with flag 9.
+    return values.where(values != MISSING)
 
 
 def _numeric_out(values: pd.Series) -> pd.Series:

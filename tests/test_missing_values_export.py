@@ -137,3 +137,17 @@ def test_example_data_flags(export_values, export_text) -> None:
     assert _row(export_text, "S007")["sample_id"] == "-999"
     # A PASS row has no reason codes.
     assert _row(export_text, "S001")["analysis_audit_reason_codes"] == "-999"
+
+
+def test_run_without_row_role_writes_no_export_and_notes_it() -> None:
+    frame = pd.read_csv(STAGE3_GOLDEN)
+    with_roles = stage4.run(frame, load_stage_config("stage4"), source="in.csv")
+    without = stage4.run(frame.drop(columns="row_role"), load_stage_config("stage4"), source="in.csv")
+
+    assert "data/analysis_ready_export.csv" not in without.data
+    assert "No row_role column, so the QC-flag export was not written." in without.manifest["notes"]
+    assert set(without.tables) == set(with_roles.tables)
+    final = without.data["data/analysis_ready.csv"]
+    assert len(final) == len(frame)
+    statuses = final["analysis_audit_status"].value_counts().to_dict()
+    assert statuses == with_roles.data["data/analysis_ready.csv"]["analysis_audit_status"].value_counts().to_dict()

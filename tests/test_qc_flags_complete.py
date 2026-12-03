@@ -301,3 +301,31 @@ def test_every_verdict_signal_is_mapped_or_explicitly_not_mapped() -> None:
     covered = {rule.signal for rule in qfe.FLAG_RULES} | set(qfe.NOT_MAPPED)
     missing = sorted(_verdict_leaf_signals() - covered)
     assert not missing, f"Stage 4 verdict signals with no QC-flag decision: {missing}"
+
+
+# --- A value already at the -999 sentinel is missing ------------------------
+
+
+def test_unchecked_measured_value_at_minus_999_is_9() -> None:
+    out = _export(_frame(1, oxygen_umol_l=[-999.0])).iloc[0]
+    assert out["oxygen_umol_l_qc_flag"] == 9
+    assert out["oxygen_umol_l"] == -999
+
+
+def test_range_checked_value_at_minus_999_is_9_even_with_a_range_hit() -> None:
+    out = _export(_frame(1, salinity=[-999]), hits=_hits((0, "salinity", "below_min"))).iloc[0]
+    assert out["salinity_qc_flag"] == 9
+    assert out["salinity"] == -999
+
+
+def test_calculated_value_at_minus_999_is_9_even_with_a_fail_signal() -> None:
+    out = _export(_frame(1, dic_best_umol_kg=["-999"], flag_dic_inconsistent=[True])).iloc[0]
+    assert out["dic_best_umol_kg_qc_flag"] == 9
+    assert out["dic_best_umol_kg"] == -999
+    assert out["co2aq_calc_umol_kg_qc_flag"] == 4
+
+
+def test_unflagged_numeric_columns_at_minus_999_are_written_as_missing() -> None:
+    out = _export(_frame(1, depth_m=[-999.0], temperature_measurement_c=[-999.0])).iloc[0]
+    assert out["depth_m"] == -999 and type(out["depth_m"]) is int
+    assert out["temperature_measurement_c"] == -999 and type(out["temperature_measurement_c"]) is int
