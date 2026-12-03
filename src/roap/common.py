@@ -23,10 +23,12 @@ from collections.abc import Mapping
 from copy import deepcopy
 from datetime import datetime, timezone
 from html import escape
+from numbers import Real
 from pathlib import Path
 from typing import Any, Optional
 
 import pandas as pd
+from pandas.io.parsers import TextParser
 from packaging.version import InvalidVersion, Version
 
 __all__ = [
@@ -406,6 +408,51 @@ def _coerce_sheet_selector(sheet: str | int) -> str | int:
     return sheet
 
 
+_MISSING_SENTINEL_TEXT = frozenset({"-999", "-999.0"})
+
+
+def _is_missing_sentinel(value: Any) -> bool:
+    """True for a workbook cell holding the Frontiers 2021 missing sentinel.
+
+    The sentinel is the number -999 (integer or float) or the text "-999" /
+    "-999.0" with surrounding whitespace ignored. Nothing else matches:
+    -9999, -99 and text such as "-999.00" are values.
+    """
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, Real):
+        return value == -999
+    if isinstance(value, str):
+        return value.strip() in _MISSING_SENTINEL_TEXT
+    return False
+
+
+def _read_excel_sheet(excel: pd.ExcelFile, sheet_name: str | int) -> pd.DataFrame:
+    """Read one sheet, with each missing-sentinel cell read as an empty cell.
+
+    pandas has already turned numeric-looking text into numbers by the time the
+    frame is returned, so text such as "-999.00" can arrive as -999.0. When the
+    typed read holds a candidate, the sheet is read again untyped, which keeps
+    each cell as written and an empty cell as "". Sentinel cells become "", and
+    the cells are parsed the way ``pd.read_excel`` parses them: trailing empty
+    rows dropped, then ``TextParser`` with ``skip_blank_lines=False``. Column
+    dtypes and row count are therefore what they would be with the cells empty.
+    """
+    df = pd.read_excel(excel, sheet_name=sheet_name)
+    if not df.map(_is_missing_sentinel).to_numpy().any():
+        return df
+
+    cells = pd.read_excel(excel, sheet_name=sheet_name, dtype=object, keep_default_na=False)
+    sentinel = cells.map(_is_missing_sentinel)
+    if not sentinel.to_numpy().any():
+        return df
+
+    rows = cells.mask(sentinel, "").to_numpy(dtype=object).tolist()
+    while rows and all(isinstance(v, str) and v == "" for v in rows[-1]):
+        rows.pop()
+    return TextParser([list(cells.columns), *rows], header=0, skip_blank_lines=False).read()
+
+
 def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFrame]:
     """Read one sheet or all sheets from an Excel workbook.
 
@@ -413,6 +460,9 @@ def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFra
     numeric sheet index. Exact sheet names win before numeric index
     interpretation, so a sheet named "01" is read as the sheet named "01"
     rather than sheet index 1.
+
+    A cell holding the Frontiers 2021 missing sentinel (-999, see
+    ``_is_missing_sentinel``) is read as missing, exactly as an empty cell is.
     """
     xlsx_path = Path(xlsx_path)
 
@@ -426,7 +476,7 @@ def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFra
 
         if text.lower() == "all":
             return {
-                str(name): normalize_columns(pd.read_excel(excel, sheet_name=name))
+                str(name): normalize_columns(_read_excel_sheet(excel, name))
                 for name in excel.sheet_names
             }
 
@@ -457,7 +507,7 @@ def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFra
         die(f"Unsupported sheet selector type: {type(sheet).__name__}")
         sheet_name = ""
 
-    df = pd.read_excel(excel, sheet_name=sheet_name)
+    df = _read_excel_sheet(excel, sheet_name)
     return {sheet_name: normalize_columns(df)}
 
 
