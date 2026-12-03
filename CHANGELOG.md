@@ -39,6 +39,13 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   oxygen and nutrients, calculated values and their provenance, measured DIC
   (#114) and aliases on a resumed run. `tests/test_frontiers_schema_audit.py`
   fails when a canonical column or Table 1 header is missing from the page (#15)
+- Stage QC writes `qc/crm_repeatability.csv`: for each CRM batch and TA
+  correction group (`GROUP_BY`; batch alone without one, provisional until the
+  lab confirms the keys) the n, mean, sample SD (blank below two runs),
+  certified value and mean minus certified of the measured TA of the CRM runs
+  the correction uses, and `n_excluded` for the detected CRM rows it leaves out.
+  TA is the only parameter with a certified value in Stage QC. No existing
+  table, correction or flag changes (#105)
 
 ### Changed
 
