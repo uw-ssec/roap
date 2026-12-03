@@ -151,20 +151,15 @@ def column_values(draw, n_rows: int) -> list:
 
 
 @st.composite
-def messy_frames(draw, with_extras: bool = True) -> tuple[pd.DataFrame, list[str]]:
+def messy_frames(draw) -> tuple[pd.DataFrame, list[str]]:
     """A user-like frame of messy alias headers plus untargeted extra columns.
 
-    Returns the frame and its extra (untargeted) column names.
+    Returns the frame and its extra (untargeted) column names. Extra headers
+    never share a key with an alias header, since their keys are untargeted.
     """
     n_rows = draw(st.integers(min_value=0, max_value=6))
     headers = [h for _, h in draw(alias_headers())]
-    extras: list[str] = []
-    if with_extras:
-        used = {canonical_colname(h) for h in headers}
-        for h in draw(st.lists(extra_header, max_size=4, unique_by=canonical_colname)):
-            if canonical_colname(h) not in used:
-                used.add(canonical_colname(h))
-                extras.append(h)
+    extras = draw(st.lists(extra_header, max_size=4, unique_by=canonical_colname))
     data = {h: draw(column_values(n_rows)) for h in [*headers, *extras]}
     df = pd.DataFrame(data, index=pd.RangeIndex(n_rows))
     # A shuffled column order, as a workbook may have.
