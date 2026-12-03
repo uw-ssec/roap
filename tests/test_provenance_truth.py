@@ -99,3 +99,41 @@ def test_stage4_config_override_is_stamped_truthfully(tmp_path: Path) -> None:
     assert not computed.empty
     assert set(computed["carbonate_constants"]) == {"opt_k_carbonic=4;KSO4_Dickson1990;B_Lee2010;KF_PerezFraga1987"}
     assert set(computed["carbonate_ph_scale"]) == {"free"}
+
+
+# =============================================================================
+# Bug 2: unknown-solver and unknown-input-pair flags after the calculation
+# =============================================================================
+
+
+
+def _blank(col: str, row: int = 0) -> pd.DataFrame:
+    df = _stage3()
+    df[col] = df[col].astype(object)
+    df.loc[row, col] = ""
+    return df
+
+
+@pytest.mark.parametrize(
+    ("col", "flag", "reason"),
+    [
+        ("carbonate_solver", "flag_solver_unknown", "unknown_solver"),
+        ("carbon_input_pair_used", "flag_carbon_input_pair_unknown", "unknown_input_pair"),
+    ],
+)
+def test_recomputed_row_is_not_failed_for_provenance_it_now_has(col, flag, reason) -> None:
+    out = _stage4(_blank(col), carbonate_calc=True)
+    assert str(out.loc[0, "carbonate_calc_internal"]).upper() == "TRUE"
+    assert isinstance(out.loc[0, col], str) and out.loc[0, col].strip()
+    assert not bool(out.loc[0, flag])
+    assert reason not in str(out.loc[0, "analysis_audit_reason_codes"]).split(";")
+
+
+@pytest.mark.parametrize(
+    ("col", "reason"),
+    [("carbonate_solver", "unknown_solver"), ("carbon_input_pair_used", "unknown_input_pair")],
+)
+def test_blank_provenance_without_the_calculation_still_fails(col, reason) -> None:
+    out = _stage4(_blank(col))
+    assert out.loc[0, "analysis_audit_status"] == "FAIL"
+    assert reason in str(out.loc[0, "analysis_audit_reason_fail"]).split(";")
