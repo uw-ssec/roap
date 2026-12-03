@@ -176,10 +176,38 @@ def test_missing_unchecked_provenance_fails_the_row(target_row, col: str, value)
 # =============================================================================
 
 NEW_RULE = [
-    ("carbonate_constants", "flag_carbonate_constants_unknown", "unknown_constants"),
-    ("carbonate_ph_scale", "flag_carbonate_ph_scale_unknown", "unknown_ph_scale"),
-    ("carbonate_output_temperature", "flag_carbonate_output_temperature_unknown", "unknown_output_temperature"),
+    ("carbonate_constants", "flag_carbonate_constants_unknown", "unknown_carbonate_constants"),
+    ("carbonate_ph_scale", "flag_carbonate_ph_scale_unknown", "unknown_carbonate_ph_scale"),
+    (
+        "carbonate_output_temperature",
+        "flag_carbonate_output_temperature_unknown",
+        "unknown_carbonate_output_temperature",
+    ),
 ]
+
+
+@pytest.mark.parametrize(("col", "flag", "reason"), NEW_RULE)
+def test_missing_provenance_sets_audit_flag_named_after_the_column(target_row, col: str, flag: str, reason: str) -> None:
+    out = _stage4(_blank(col, target_row, ""))
+    audit_flag = f"flag_audit_unknown_{col}"
+    assert bool(out.loc[target_row, audit_flag])
+    assert not out.loc[out.index != target_row, audit_flag].fillna(False).astype(bool).any()
+
+
+def test_report_counts_every_provenance_flag(target_row) -> None:
+    df = _stage3()
+    for col in PROVENANCE:
+        df[col] = df[col].astype(object) if col in df.columns else "present"
+        df.loc[target_row, col] = ""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        report = stage4.run(df, load_stage_config("stage4"), source="in.csv").reports["reports/report.md"]
+    for flag in [
+        "flag_solver_unknown",
+        "flag_carbon_input_pair_unknown",
+        *(flag for _, flag, _ in NEW_RULE),
+    ]:
+        assert f"| {flag} | 1 |" in report
 
 
 @pytest.mark.parametrize("value", MISSING_VALUES, ids=MISSING_IDS)

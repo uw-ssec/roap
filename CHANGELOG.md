@@ -53,9 +53,12 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
 - **Breaking:** Stage 4 now FAILs a row with calculated carbonate values that is
   missing `carbonate_constants`, `carbonate_ph_scale` or
   `carbonate_output_temperature`, as it already did for `carbonate_solver` and
-  `carbon_input_pair_used`. The new reason codes are `unknown_constants`,
-  `unknown_ph_scale` and `unknown_output_temperature`, with row flags
-  `flag_carbonate_<column>_unknown` and audit flags `flag_audit_unknown_*`.
+  `carbon_input_pair_used`. The new reason codes are
+  `unknown_carbonate_constants`, `unknown_carbonate_ph_scale` and
+  `unknown_carbonate_output_temperature`, with row flags
+  `flag_carbonate_<column>_unknown` and audit flags
+  `flag_audit_unknown_carbonate_<column>`. The Stage 4 report counts the three
+  row flags next to `flag_solver_unknown` and `flag_carbon_input_pair_unknown`.
   Blank and whitespace values count as missing. With `carbonate_calc` off, a
   workbook that has calculated carbonate values but none of the three columns
   now FAILs every such row. Supply them with

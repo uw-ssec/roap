@@ -723,18 +723,18 @@ def coerce_and_standardize(df: pd.DataFrame, notes: List[str]) -> pd.DataFrame:
 _PROVENANCE_REQUIRED = {
     "carbonate_constants": (
         "flag_carbonate_constants_unknown",
-        "flag_audit_unknown_constants",
-        "unknown_constants",
+        "flag_audit_unknown_carbonate_constants",
+        "unknown_carbonate_constants",
     ),
     "carbonate_ph_scale": (
         "flag_carbonate_ph_scale_unknown",
-        "flag_audit_unknown_ph_scale",
-        "unknown_ph_scale",
+        "flag_audit_unknown_carbonate_ph_scale",
+        "unknown_carbonate_ph_scale",
     ),
     "carbonate_output_temperature": (
         "flag_carbonate_output_temperature_unknown",
-        "flag_audit_unknown_output_temperature",
-        "unknown_output_temperature",
+        "flag_audit_unknown_carbonate_output_temperature",
+        "unknown_carbonate_output_temperature",
     ),
 }
 
@@ -1586,6 +1586,9 @@ codes. Does NOT rebuild chemistry or overwrite Stage 3 QC flags.
 | flag_stage2_replicate_conflict_carried | {_flag_count("flag_stage2_replicate_conflict_carried"):,} |
 | flag_solver_unknown | {_flag_count("flag_solver_unknown"):,} |
 | flag_carbon_input_pair_unknown | {_flag_count("flag_carbon_input_pair_unknown"):,} |
+| flag_carbonate_constants_unknown | {_flag_count("flag_carbonate_constants_unknown"):,} |
+| flag_carbonate_ph_scale_unknown | {_flag_count("flag_carbonate_ph_scale_unknown"):,} |
+| flag_carbonate_output_temperature_unknown | {_flag_count("flag_carbonate_output_temperature_unknown"):,} |
 
 ## Column inventory (top 30 by missingness)
 {md_table_from_df(inventory_df.head(30), max_rows=200)}
