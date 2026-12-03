@@ -82,6 +82,12 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   single raw synonym of that column that is present (never a corrected column)
   and records the column it used per sheet in its manifest's `resolved_columns`
   (#112)
+- With `carbonate_calc` enabled, `carbonate_constants` and `carbonate_ph_scale`
+  now record the `opt_k_carbonic`, `opt_k_bisulfate`, `opt_total_borate`,
+  `opt_k_fluoride` and `opt_pH_scale` settings PyCO2SYS ran with, instead of
+  always saying Lueker 2000 and total. A setting without a checked name is
+  written as `opt_<name>=<code>`. The defaults give the same strings as
+  before (#16)
 
 ## [2026.11.0] - 2026-11-04
 

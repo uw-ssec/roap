@@ -71,6 +71,34 @@ CARBONATE_CALC_DEFAULTS: Dict[str, Any] = {
 }
 
 
+# Provenance labels for the option codes passed to PyCO2SYS, checked against
+# the dispatch in PyCO2SYS 1.8.3.4 (equilibria/pressured.py, salts.py,
+# convert.py). A code missing here is stamped as the literal "opt_x=N", so the
+# provenance stays true for settings nobody has verified.
+_OPTION_LABELS: Dict[str, Dict[int, str]] = {
+    "opt_k_carbonic": {10: "Lueker2000"},
+    "opt_k_bisulfate": {1: "KSO4_Dickson1990", 2: "KSO4_Khoo1977"},
+    "opt_total_borate": {1: "B_Uppstrom1974", 2: "B_Lee2010"},
+    "opt_k_fluoride": {1: "KF_DicksonRiley1979", 2: "KF_PerezFraga1987"},
+    "opt_pH_scale": {1: "total", 2: "seawater", 3: "free", 4: "nbs"},
+}
+
+
+def _option_label(kwargs: Dict[str, Any], option: str) -> str:
+    """Name of the setting passed to PyCO2SYS, or ``option=value`` if unverified."""
+    value = kwargs[option]
+    label = _OPTION_LABELS[option].get(value) if isinstance(value, (int, np.integer)) else None
+    return label if label is not None else f"{option}={value}"
+
+
+def _constants_tag(kwargs: Dict[str, Any]) -> str:
+    """The carbonate_constants stamp for the options passed to PyCO2SYS."""
+    return ";".join(
+        _option_label(kwargs, option)
+        for option in ("opt_k_carbonic", "opt_k_bisulfate", "opt_total_borate", "opt_k_fluoride")
+    )
+
+
 @dataclass
 class CarbonateCalcResult:
     df: pd.DataFrame
@@ -261,11 +289,10 @@ def compute(df: pd.DataFrame, settings: Optional[Dict[str, Any]] = None
     # ---- provenance stamps (constant across sample rows) ----
     import PyCO2SYS as _pyco2
     solver_tag = f"PyCO2SYS_{getattr(_pyco2, '__version__', 'unknown')}"
-    const_tag = "Lueker2000;KSO4_Dickson1990;B_Lee2010;KF_PerezFraga1987"
     out.loc[idx, "carbonate_solver"] = solver_tag
     out.loc[idx, "carbon_input_pair_used"] = "TA_pH"
-    out.loc[idx, "carbonate_constants"] = const_tag
-    out.loc[idx, "carbonate_ph_scale"] = "total"
+    out.loc[idx, "carbonate_constants"] = _constants_tag(kwargs)
+    out.loc[idx, "carbonate_ph_scale"] = _option_label(kwargs, "opt_pH_scale")
     out.loc[idx, "carbonate_output_temperature"] = "in_situ"
     out.loc[idx, "dic_unit_normalized"] = "umol_kg"
     out.loc[idx, "co2aq_unit_normalized"] = "umol_kg"
