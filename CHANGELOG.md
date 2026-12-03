@@ -82,6 +82,13 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   single raw synonym of that column that is present (never a corrected column)
   and records the column it used per sheet in its manifest's `resolved_columns`
   (#112)
+- A workbook header that matches a canonical column only when case or
+  punctuation is ignored, such as `SALINITY` for `salinity`, no longer stops the
+  run at Stage 2 with `Ambiguous column alias for 'Salinity'`. A column named
+  exactly as the canonical is the canonical column, not a rival alias, so
+  resolving aliases again gives the same result. The canonical value still wins
+  and the alias fills only its blanks. Two different loose headers for one
+  canonical still stop the run (#17)
 - With `carbonate_calc` enabled, `carbonate_constants` and `carbonate_ph_scale`
   now record the `opt_k_carbonic`, `opt_k_bisulfate`, `opt_total_borate`,
   `opt_k_fluoride` and `opt_pH_scale` settings PyCO2SYS ran with, instead of

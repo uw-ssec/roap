@@ -213,9 +213,16 @@ def _single_match(
     mapping: dict[str, list[str]],
     key: str,
     requested: str,
+    canonical: str | None = None,
 ) -> str | None:
-    """Return one match and reject ambiguous matches."""
+    """Return one match and reject ambiguous matches.
+
+    A column named exactly ``canonical`` is the canonical column, not a rival
+    alias, so it is set aside when it is one of several matches.
+    """
     matches = mapping.get(key, [])
+    if canonical is not None and len(matches) > 1 and canonical in matches:
+        matches = [m for m in matches if m != canonical]
 
     if len(matches) == 1:
         return matches[0]
@@ -229,7 +236,9 @@ def _single_match(
     return None
 
 
-def _resolve_col_optional(df: pd.DataFrame, name: str) -> str | None:
+def _resolve_col_optional(
+    df: pd.DataFrame, name: str, canonical: str | None = None
+) -> str | None:
     """Resolve a column name, returning None only when there is no match."""
     requested = str(name)
     exact_map, lower_map, canon_map = _build_column_maps(df)
@@ -238,11 +247,11 @@ def _resolve_col_optional(df: pd.DataFrame, name: str) -> str | None:
     if exact_match is not None:
         return exact_match
 
-    lower_match = _single_match(lower_map, requested.lower(), requested)
+    lower_match = _single_match(lower_map, requested.lower(), requested, canonical)
     if lower_match is not None:
         return lower_match
 
-    canon_match = _single_match(canon_map, canonical_colname(requested), requested)
+    canon_match = _single_match(canon_map, canonical_colname(requested), requested, canonical)
     if canon_match is not None:
         return canon_match
 
@@ -269,10 +278,16 @@ def resolve_col(df: pd.DataFrame, name: str) -> str:
     return ""
 
 
-def first_existing(df: pd.DataFrame, candidates) -> str | None:
-    """Return the first candidate that resolves unambiguously to a column."""
+def first_existing(df: pd.DataFrame, candidates, canonical: str | None = None) -> str | None:
+    """Return the first candidate that resolves unambiguously to a column.
+
+    Pass ``canonical`` when the candidates are aliases of that canonical name:
+    a column named exactly ``canonical`` then does not make a loose match
+    ambiguous, so a frame that already holds the canonical column next to the
+    header it came from resolves the same way again.
+    """
     for candidate in candidates:
-        resolved = _resolve_col_optional(df, str(candidate))
+        resolved = _resolve_col_optional(df, str(candidate), canonical)
         if resolved is not None:
             return resolved
     return None
