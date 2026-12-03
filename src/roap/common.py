@@ -431,29 +431,14 @@ def _is_missing_sentinel(value: Any) -> bool:
     return False
 
 
-def _reinfer_dtype(column: pd.Series) -> pd.Series:
-    """The dtype pandas' Excel reader would give these values, empty cells as NaN.
-
-    The reader yields whole numbers as int, so a float column with no missing
-    value and only whole numbers becomes int64, as an int column with a missing
-    value becomes float64.
-    """
-    if column.dtype == object:
-        column = column.infer_objects()
-    if column.dtype.kind == "f" and len(column) and column.notna().all() and (column == column.round()).all():
-        column = column.astype("int64")
-    return column
-
-
 def _read_excel_sheet(excel: pd.ExcelFile, sheet_name: str | int) -> pd.DataFrame:
     """Read one sheet, with each missing-sentinel cell read as an empty cell.
 
-    Sentinel cells are masked to missing on the typed read. Trailing rows that
-    are all missing after masking and held a sentinel are dropped, as
-    ``pd.read_excel`` drops trailing empty rows. Only columns that held a
-    sentinel, or lost a missing cell with a dropped row, have their dtype
-    re-inferred, to what an empty cell would have given; other columns are
-    returned as read.
+    Sentinel cells are masked to missing on the typed read, and only the
+    columns that held one are re-inferred (an int column becomes float64, an
+    object column of datetimes becomes datetime64), to the dtype an empty cell
+    would have given. Other columns are returned as read. Rows are never added
+    or dropped, so a row made only of -999 cells stays as a row with no values.
     """
     df = pd.read_excel(excel, sheet_name=sheet_name)
     sentinel = df.map(_is_missing_sentinel).to_numpy(dtype=bool)
@@ -462,15 +447,10 @@ def _read_excel_sheet(excel: pd.ExcelFile, sheet_name: str | int) -> pd.DataFram
 
     df = df.copy()
     for j in sentinel.any(axis=0).nonzero()[0]:
-        df.isetitem(j, df.iloc[:, j].mask(sentinel[:, j]))
-    missing = df.isna().to_numpy(dtype=bool)
-    n_rows = len(df)
-    while n_rows and missing[n_rows - 1].all() and sentinel[n_rows - 1].any():
-        n_rows -= 1
-    touched = sentinel.any(axis=0) | missing[n_rows:].any(axis=0)
-    df = df.iloc[:n_rows]
-    for j in touched.nonzero()[0]:
-        df.isetitem(j, _reinfer_dtype(df.iloc[:, j]))
+        column = df.iloc[:, j].mask(sentinel[:, j])
+        if column.dtype == object:
+            column = column.infer_objects()
+        df.isetitem(j, column)
     return df
 
 
@@ -483,7 +463,8 @@ def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFra
     rather than sheet index 1.
 
     A cell holding the Frontiers 2021 missing sentinel (-999, see
-    ``_is_missing_sentinel``) is read as missing, exactly as an empty cell is.
+    ``_is_missing_sentinel``) is read as an empty cell. Rows are never dropped,
+    so a row made only of -999 cells stays as a row with no values.
     """
     xlsx_path = Path(xlsx_path)
 

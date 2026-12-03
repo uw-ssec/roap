@@ -113,31 +113,34 @@ def test_all_sentinel_column_reads_as_an_all_empty_column(tmp_path) -> None:
     pd.testing.assert_frame_equal(sentinel, empty)
 
 
-@pytest.mark.parametrize(
-    "rows",
-    [
-        [[1, "a"], [-999, "-999"], [2, "b"]],  # middle row: kept as an empty row
-        [[1, "a"], [2, "b"], [-999, " -999.0 "]],  # trailing row: dropped
-        [[1, "a"], [2, "b"], [-999, None], [None, "-999"]],  # trailing rows mixing sentinel and empty
-        pytest.param(
-            [[1, "a"], [2, "b"], [-999, "NA"]],
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason=(
-                    "Known divergence: pandas reads the text 'NA' as NaN, so on the one typed read this "
-                    "trailing row is all missing and is dropped; with the -999 cell empty pandas keeps it. "
-                    "Telling 'NA' from an empty cell needs a second read (fix round 1 ruling: none)."
-                ),
-            ),
-        ),
-        [[1, 5], [2, 6], [-999, None]],  # y's only empty cell is in the dropped row
-    ],
-)
-def test_sentinel_only_rows_read_like_empty_rows(tmp_path, rows) -> None:
-    blank_rows = [[None if _is_missing_sentinel(v) else v for v in row] for row in rows]
+def test_middle_sentinel_only_row_reads_like_an_empty_row(tmp_path) -> None:
+    rows = [[1, "a"], [-999, "-999"], [2, "b"]]
+    blank_rows = [[1, "a"], [None, None], [2, "b"]]
     sentinel = read_excel_sheets(_write(tmp_path / "s.xlsx", pd.DataFrame(rows, columns=["x", "y"]), "s"), "s")
     empty = read_excel_sheets(_write(tmp_path / "e.xlsx", pd.DataFrame(blank_rows, columns=["x", "y"]), "s"), "s")
     pd.testing.assert_frame_equal(sentinel["s"], empty["s"])
+
+
+@pytest.mark.parametrize(
+    ("data", "trailing"),
+    [
+        ([[1, "a"], [2, "b"]], [[-999, " -999.0 "]]),
+        ([[1, "a"], [2, "b"]], [[-999, None], [None, "-999"]]),  # sentinel and empty cells mixed
+        ([[1, "a"], [2, "b"]], [[-999, "NA"]]),
+        ([[1, 5], [2, 6]], [[-999, None]]),
+    ],
+)
+def test_trailing_sentinel_only_rows_are_kept_with_no_values(tmp_path, data, trailing) -> None:
+    """Rows are never dropped: a trailing row of only -999 and empty cells stays, all missing."""
+    rows = data + trailing
+    sheet = read_excel_sheets(_write(tmp_path / "s.xlsx", pd.DataFrame(rows, columns=["x", "y"]), "s"), "s")["s"]
+    assert len(sheet) == len(rows)
+    assert sheet.iloc[len(data) :].isna().all().all()
+
+    blank = [[None if _is_missing_sentinel(v) else v for v in row] for row in trailing]
+    middle = data[:1] + blank + data[1:]
+    reference = read_excel_sheets(_write(tmp_path / "m.xlsx", pd.DataFrame(middle, columns=["x", "y"]), "s"), "s")
+    pd.testing.assert_series_equal(sheet.dtypes, reference["s"].dtypes)
 
 
 def test_every_sheet_is_read_with_the_sentinel_rule(tmp_path) -> None:
