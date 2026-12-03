@@ -64,6 +64,11 @@ SHEET_NAME: Final[str] = "oa_data"
 
 SYNTHETIC_SOLVER: Final[str] = "synthetic_example_generator"
 SYNTHETIC_INPUT_PAIR: Final[str] = "synthetic TA + pH_observed"
+# Synthetic labels, not solver output: Stage 4 requires every carbonate
+# provenance column on rows with calculated values (#16).
+SYNTHETIC_CONSTANTS: Final[str] = SYNTHETIC_SOLVER
+SYNTHETIC_PH_SCALE: Final[str] = "total"  # the ph_scale_calculated of the samples
+SYNTHETIC_OUTPUT_TEMPERATURE: Final[str] = SYNTHETIC_SOLVER
 
 EXPECTED_STAGE4_OUTCOMES: Final[dict[str, tuple[str, str]]] = {
     "S005": ("REVIEW", "range_flag"),
@@ -154,6 +159,9 @@ def _build_clean_samples(rng: np.random.Generator) -> pd.DataFrame:
             "chlorophyll": rng.uniform(0.2, 5.0, n).round(2),
             "carbonate_solver": [SYNTHETIC_SOLVER] * n,
             "carbon_input_pair_used": [SYNTHETIC_INPUT_PAIR] * n,
+            "carbonate_constants": [SYNTHETIC_CONSTANTS] * n,
+            "carbonate_ph_scale": [SYNTHETIC_PH_SCALE] * n,
+            "carbonate_output_temperature": [SYNTHETIC_OUTPUT_TEMPERATURE] * n,
         }
     )
 
