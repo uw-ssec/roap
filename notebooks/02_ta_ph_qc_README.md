@@ -89,6 +89,7 @@ notebooks operate on the same `.xlsx` but write to different output roots
         qc/
             ta_crm_qc.csv               # per-CRM-row diff + outlier flags
             ta_corrections.csv          # mean correction (per group or overall)
+            crm_repeatability.csv       # CRM n, mean, SD, offset per batch/group
             phstd_qc_<buffer>.csv       # per-standard residuals
             phstd_corrections_<buffer>.csv
         figures/
@@ -102,6 +103,38 @@ notebooks operate on the same `.xlsx` but write to different output roots
     logs/
         manifest.json                   # provenance: inputs, params, outputs, versions
 ```
+
+**`crm_repeatability.csv`** (#105) reports how repeatable the CRM runs were:
+their spread is the lab's measure of instrument precision, and their offset from
+the certified value its measure of accuracy (Dickson, Sabine & Christian 2007,
+SOP 22). CRMs stay out of the sample duplicate and replicate statistics
+(ADR-0012); this is the table that describes them. It is written whenever
+`CRM_CORRECT_TA` is on, and the manifest's `outputs` lists it like the other
+tables.
+
+- **Rows:** one per CRM batch (`crm_batch_used`), TA-correction group and
+  parameter. The group is the `GROUP_BY` column the TA correction uses, so this
+  table and `ta_corrections.csv` describe the same groups; with no `GROUP_BY`
+  the table groups by batch alone. This grouping is **provisional** until the
+  lab confirms the grouping keys (batch, session or day).
+- **Values:** only CRM-role rows (`row_role`), measured TA before correction,
+  from the runs the correction uses (numeric TA, not flagged in
+  `ta_diff_umolkg_is_outlier`). `n_excluded` counts the group's other detected
+  CRM rows (outliers and rows without TA), so none is hidden.
+- **Columns:** `n`, `mean`, `sd` (sample SD, ddof = 1; blank when `n` < 2),
+  `certified_value`, `mean_minus_certified` (mean minus certified, the opposite
+  sign of `ta_diff_umolkg` and of the TA correction) and `n_excluded`, with
+  `parameter` and `unit`.
+- **Parameters:** TA only. pH has no certified value on a Dickson CRM, and Stage
+  QC loads no certified salinity or DIC (the certified-values file keeps
+  salinity for traceability only).
+- A sheet with no CRM rows gets the file with its header and no rows, as
+  `ta_crm_qc.csv` does.
+- If the `GROUP_BY` column has the same name as one of the table's own columns
+  (`parameter`, `unit`, `n`, `mean`, `sd`, `certified_value`,
+  `mean_minus_certified`, `n_excluded`), the file is not written for that sheet
+  and the TA report's diagnostics (and the manifest's `ta_summary`) say why;
+  every other output is unchanged.
 
 **Naming choices, and why**
 
