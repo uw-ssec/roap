@@ -714,6 +714,12 @@ def coerce_and_standardize(df: pd.DataFrame, notes: List[str]) -> pd.DataFrame:
         else:
             out[col] = pd.Series(False, index=out.index, dtype="boolean")
 
+    _flag_unknown_provenance(out)
+    return out
+
+
+def _flag_unknown_provenance(out: pd.DataFrame) -> None:
+    """Flag rows with calculated outputs but no solver or input pair, in place."""
     out["has_calculated_carbonate_output"] = _merge_calculated_output_presence(out)
 
     has_calc = out["has_calculated_carbonate_output"].fillna(False)
@@ -727,8 +733,6 @@ def coerce_and_standardize(df: pd.DataFrame, notes: List[str]) -> pd.DataFrame:
         if "carbon_input_pair_used" in out.columns
         else has_calc
     ).astype("boolean")
-
-    return out
 
 
 # =============================================================================
@@ -1446,6 +1450,8 @@ def run(
     carbonate_note, carbonate_meta = "Skipped (not enabled).", {}
     if carbonate_calc or bool(cc_cfg.get("enabled", False)):
         df, carbonate_note, carbonate_meta = _run_carbonate_calc(df, cc_cfg)
+        # The calculation stamps solver and input pair on the rows it computes.
+        _flag_unknown_provenance(df)
 
     dup_keys = [str(k).strip() for k in config.get("duplicate_keys", []) if str(k).strip()]
     key_missing = missing_key_rows(df, required_key_cols)
