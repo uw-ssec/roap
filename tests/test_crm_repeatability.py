@@ -212,3 +212,37 @@ def test_run_writes_the_table_on_example_data() -> None:
 
     manifest = json.loads(write_stage_result_to_memory(result)[MANIFEST_PATH])
     assert "sheet_oa_data/qc/crm_repeatability.csv" in manifest["outputs"]
+
+
+def _run_grouped_by(column: str) -> dict:
+    """Stage QC on the example data with an extra ``column`` used as GROUP_BY."""
+    cfg = load_stage_config("qc")
+    cfg.load_crm_values(CRM_VALUES)
+    sheets = read_excel_sheets(WORKBOOK, 0)
+    df = sheets["oa_data"].copy()
+    df[column] = ["d1" if i % 2 else "d2" for i in range(len(df))]
+    sheets["oa_data"] = df
+    return qc_ta_ph.run(sheets, cfg, {"WRITE_PLOTS": False, "GROUP_BY": column}).tables
+
+
+def test_group_by_the_batch_column_lists_it_once() -> None:
+    # The TA correction already supports GROUP_BY=crm_batch_used: the input
+    # column is overwritten with the batch, so there is one group.
+    tables = _run_grouped_by("crm_batch_used")
+    table = tables["sheet_oa_data/qc/crm_repeatability.csv"]
+    corr = tables["sheet_oa_data/qc/ta_corrections.csv"]
+    assert table.columns.tolist() == CRM_REPEATABILITY_COLUMNS
+    assert table["crm_batch_used"].tolist() == corr["crm_batch_used"].tolist() == ["213"]
+    assert table["n"].tolist() == [4]
+    assert table["mean"].iloc[0] == pytest.approx(2204.675)
+
+
+def test_group_by_a_case_variant_of_the_batch_column_is_its_own_key() -> None:
+    # "CRM_Batch_Used" is a different input column; the correction groups by
+    # it, and so does the table, next to crm_batch_used.
+    tables = _run_grouped_by("CRM_Batch_Used")
+    table = tables["sheet_oa_data/qc/crm_repeatability.csv"]
+    corr = tables["sheet_oa_data/qc/ta_corrections.csv"]
+    assert table.columns.tolist() == ["crm_batch_used", "CRM_Batch_Used", *CRM_REPEATABILITY_COLUMNS[1:]]
+    assert table["CRM_Batch_Used"].tolist() == corr["CRM_Batch_Used"].tolist()
+    assert table["n"].tolist() == corr["ta_corr_n"].tolist()

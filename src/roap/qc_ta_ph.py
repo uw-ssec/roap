@@ -816,7 +816,8 @@ def crm_repeatability_table(
     mean minus certified TA, the opposite sign of ``ta_diff_umolkg``. TA is
     the only parameter with a certified value in Stage QC.
     """
-    keys = ["crm_batch_used", *([group_by] if group_by else [])]
+    # GROUP_BY may be crm_batch_used itself; it is then a key only once.
+    keys = ["crm_batch_used", *([group_by] if group_by and group_by != "crm_batch_used" else [])]
     columns = [*keys, *CRM_REPEATABILITY_COLUMNS[1:]]
     detected = df.loc[row_roles.is_crm(df)]
     if detected.empty:
