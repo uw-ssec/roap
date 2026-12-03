@@ -24,7 +24,7 @@ Notebook 02 (or any stage that follows the same layout)
    └──►  oa_prelim_data__qc_outputs/
             sheet_<x>/
                 data/   derived.csv          ◄── what Stage 1A actually reads
-                qc/     ta_crm_qc.csv  ta_corrections.csv  phstd_qc_<buf>.csv  ...
+                qc/     ta_crm_qc.csv  ta_corrections.csv  crm_repeatability.csv  phstd_qc_<buf>.csv  ...
                 figures/    rm_ta_diff_qc.jpeg  phstd_diff_qc_<buf>.jpeg
                 reports/    ta_crm_report.md   phstd_report_<buf>.md
                 tables/     table.html

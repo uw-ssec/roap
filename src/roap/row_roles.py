@@ -3,23 +3,27 @@
 A row is a Sample, a CRM or a Standard. The role is decided once, at Stage QC,
 from the row's Tag prefix only, and saved as the ``row_role`` column. Every
 later Stage asks this module which rows have which role instead of re-deriving
-it from ``sample_type`` or QC flags.
+it from ``sample_type`` or QC flags. ``check_declared_row_roles`` stops the
+run where ``sample_type`` declares a CRM or Standard the Tag does not give.
 """
 
 from __future__ import annotations
 
 from enum import Enum
-from typing import Mapping, Optional
+from typing import Mapping, Optional, Sequence
 
 import pandas as pd
 
-from .common import safe_str_series
+from .common import existing_columns, safe_str_series
 
 __all__ = [
     "DEFAULT_PREFIXES",
+    "MAX_LISTED_MISMATCHES",
     "ROW_ROLE_COL",
+    "DeclaredRoleMismatchError",
     "RowRole",
     "assign_row_roles",
+    "check_declared_row_roles",
     "is_crm",
     "is_sample",
     "is_standard",
@@ -95,6 +99,72 @@ def assign_row_roles(
     for role, prefix in resolved.items():
         roles[tag.str.startswith(prefix.upper())] = role.value
     return roles
+
+
+class DeclaredRoleMismatchError(ValueError):
+    """Rows whose ``sample_type`` declares a CRM or Standard their Tag prefix does not give."""
+
+
+# The ``sample_type`` values that declare a reference row, compared after
+# lower-casing and stripping. ``crm`` and ``std`` are the spellings in the
+# example workbook, the configs and the data dictionary. Any other value,
+# including ``sample`` and blanks, is not checked.
+_DECLARED_ROLES = {"crm": RowRole.CRM, "std": RowRole.STANDARD}
+
+# How many mismatched rows the error lists before summarising the rest.
+MAX_LISTED_MISMATCHES = 10
+
+
+def check_declared_row_roles(
+    df: pd.DataFrame,
+    prefixes: Optional[Mapping[str, str]] = None,
+    tag_col: str = "sample_tag",
+    sample_type_cols: Sequence[str] = ("sample_type",),
+    where: Optional[str] = None,
+) -> None:
+    """Raise ``DeclaredRoleMismatchError`` where ``sample_type`` contradicts the Tag.
+
+    A row that declares ``crm`` (or ``std``) in any present column of
+    ``sample_type_cols`` must get the CRM (or Standard) role from its Tag
+    prefix. Otherwise it would silently be treated as another role, usually a
+    seawater Sample. The reverse, a CRM or Standard Tag on a row declared
+    ``sample``, is allowed: the Tag decides the role (ADR-0006). Values are
+    compared case-insensitively, ignoring surrounding whitespace; blank or
+    other values are not checked. ``where`` prefixes the message, e.g. the
+    sheet name.
+    """
+    resolved = parse_prefixes(prefixes)
+    roles = assign_row_roles(df, resolved, tag_col=tag_col).reset_index(drop=True)
+    tags = df[tag_col].reset_index(drop=True)
+
+    mismatches: list[str] = []
+    seen: set[int] = set()
+    for col in existing_columns(df, sample_type_cols):
+        declared = safe_str_series(df[col]).str.lower().map(_DECLARED_ROLES).reset_index(drop=True)
+        for pos in declared.index[declared.notna()]:
+            if pos in seen or roles[pos] == declared[pos].value:
+                continue
+            seen.add(pos)
+            mismatches.append(
+                f"  row {pos}: Tag {tags[pos]!r}, {col} {df[col].iloc[pos]!r} "
+                f"({declared[pos].value}), Tag prefix gives {roles[pos]}"
+            )
+    if not mismatches:
+        return
+
+    n = len(mismatches)
+    listed = mismatches[:MAX_LISTED_MISMATCHES]
+    if n > MAX_LISTED_MISMATCHES:
+        listed.append(f"  ... and {n - MAX_LISTED_MISMATCHES} more")
+    prefix_text = ", ".join(f"{role.value} {prefix!r}" for role, prefix in resolved.items())
+    raise DeclaredRoleMismatchError(
+        (f"{where}: " if where else "")
+        + f"{n} {'row declares' if n == 1 else 'rows declare'} a CRM or Standard in sample_type, but "
+        f"the Tag prefix ({prefix_text}) gives another Row role (rows counted from 0):\n"
+        + "\n".join(listed)
+        + "\nRow roles come from the Tag prefix only (ADR-0006): for each row listed, "
+        "correct the Tag prefix or the sample_type value so they agree."
+    )
 
 
 def summarize_row_roles(

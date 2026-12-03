@@ -62,6 +62,8 @@ FLOAT_COLUMNS = frozenset(
         "phstd_corr_value", "phstd_corr_sd", "phstd_corr_se", "ph_corrected_from_phstd",
         "ph_after_phstd_qc", "ph_observed", "temperature_measurement_c",
         "overall_correction", "overall_sd",
+        # Stage QC crm_repeatability.csv (n and n_excluded are counts: exact)
+        "mean", "sd", "certified_value", "mean_minus_certified",
         # Stage 2 / 3 / 4: field values and carbonate-system results
         "lat", "lon", "latitude_deg", "longitude_deg", "depth_m", "depth_bin_m",
         "depth_round_m", "pressure_output_dbar", "calc_pressure_dbar", "calc_salinity",

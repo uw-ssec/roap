@@ -701,7 +701,7 @@ def coalesce_aliases_for_canonical(
     resolved: List[str] = []
 
     for candidate in candidates:
-        found = first_existing(df, [candidate])
+        found = first_existing(df, [candidate], canonical=canonical)
         if found is not None and found not in resolved:
             resolved.append(found)
 
