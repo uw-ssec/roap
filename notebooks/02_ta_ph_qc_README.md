@@ -39,7 +39,13 @@ For each sheet:
 
 0. **Row roles.** Each row gets a `row_role` of `SAMPLE`, `CRM` or `STANDARD`,
    decided once from its Tag prefix only (ADR-0006, `roap.row_roles`). Later
-   stages read `row_role` instead of re-deriving it.
+   stages read `row_role` instead of re-deriving it. Before that, a row whose
+   `sample_type` (or `crm_or_sample`, or a user alias of it) says `crm` or `std`
+   but whose Tag prefix gives another role stops the run with
+   `DeclaredRoleMismatchError`, listing each row, its Tag and its `sample_type`;
+   correct the Tag prefix or the `sample_type`. A CRM or Standard Tag on a row
+   marked `sample` is allowed, and blank or other `sample_type` values are not
+   checked.
 1. **TA CRM QC.** Rows with the CRM role (tag prefix `ROW_ROLE_PREFIXES["CRM"]`,
    default `"RM"`) are treated as CRM measurements. The notebook compares
    `certified − measured` Total Alkalinity against the SOP thresholds and

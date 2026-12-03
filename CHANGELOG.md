@@ -51,6 +51,15 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   values; a failed TA CRM batch or pH-standard check does not change Sample
   flags. `analysis_ready.csv`, every other output and the verdicts are unchanged
   (#16)
+- Stage QC stops with `DeclaredRoleMismatchError` (a `ValueError`) before any
+  CRM or Standard correction when a row's `sample_type` (or `crm_or_sample`, or
+  a user alias of it) says `crm` or `std` but its Tag prefix gives another Row
+  role, for example `sample_type=crm` on `Batch213_1`. Such rows used to be
+  treated as Samples and get the TA correction. The message counts the rows and
+  lists up to 10 with their position, Tag, `sample_type` and Tag-derived role.
+  Values are matched ignoring case and surrounding whitespace; a CRM or Standard
+  Tag on a row marked `sample`, and blank or other values, are not checked.
+  `row_roles.check_declared_row_roles` runs the check (#17)
 
 ### Changed
 
