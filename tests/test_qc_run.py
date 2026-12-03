@@ -75,7 +75,7 @@ def test_run_without_plots_or_html_and_does_no_disk_io(tmp_path, monkeypatch) ->
     assert not result.figures and not result.texts
     write_stage_result_to_memory(result)
     assert not list(tmp_path.iterdir())
-    assert result.config_files == [None, str(CRM_VALUES)]
+    assert result.config_files == [None, str(CRM_VALUES), None]  # no stage or alias file
 
 
 def test_run_leaves_the_input_sheets_unchanged() -> None:

@@ -46,7 +46,13 @@ from .common import (
     utc_stamp,
 )
 from . import row_roles
-from .schema import DEFAULT_CONFIG, assert_ph_scale_consistency, normalize_carbonate_unit, normalize_ph_scale
+from .schema import (
+    DEFAULT_CONFIG,
+    assert_ph_scale_consistency,
+    check_user_alias_conflicts,
+    normalize_carbonate_unit,
+    normalize_ph_scale,
+)
 from .stage_result import StageResult, json_text, package_versions
 
 if TYPE_CHECKING:
@@ -1320,6 +1326,9 @@ def run(
     df = normalize_columns(df.copy())
     df["source_file_stage3"] = str(source) if source is not None else ""
     df["stage3_processed_utc"] = utc_stamp()
+    # User aliases are checked before precedence coalescing so a conflict
+    # with a preserved raw column stops the run instead of only warning.
+    check_user_alias_conflicts(df, stage_config.schema_aliases, after_stage1a=True)
     df, alias_resolution = materialize_canonical_aliases(df, config["canonical_aliases"], notes)
     ensure_required_columns(df, required_cols)
 
@@ -1450,6 +1459,7 @@ Group keys used: `{keys_used}`
         "input_csv": source,
         "config_source": stage_config.source,
         "config_warnings": list(stage_config.warnings),
+        "schema_aliases": stage_config.aliases_provenance(),
         "parameters": {"DEPTH_ROUND_DECIMALS": depth_round_decimals},
         "thresholds": asdict(thr),
         "accepted_ph_scales": accepted_ph_scales,
@@ -1483,6 +1493,6 @@ Group keys used: `{keys_used}`
         texts={"logs/effective_config.json": json_text(config)},
         manifest=manifest,
         input_file=source,
-        config_files=[stage_config.source],
+        config_files=[stage_config.source, stage_config.aliases_source],
         bundle_name=NOTEBOOK,
     )

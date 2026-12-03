@@ -1,3 +1,44 @@
-# Placeholder for P2 schema alias mapping.
-
+# configs/schema_aliases.yaml
+# ---------------------------------------------------------------------------
+# User column aliases (#15): map an archive's own headers onto ROAP's
+# canonical columns without renaming anything in the workbook. run_pipeline
+# (roap run / run_pipeline.sh) reads <config-dir>/schema_aliases.yaml once
+# and gives it to every Stage; notebooks 02, 04 and 06-08 take its path as
+# SCHEMA_ALIASES_CONFIG. Each Stage's manifest records the file's path,
+# sha256 and aliases.
+#
+# Format:
+#   aliases:
+#     <canonical column>: [<archive header>, ...]
+#   e.g.
+#     ta_umol_kg: [Alk_Total]
+#     ph_observed: [pH_spec_25C]
+#     temperature_measurement_c: [T_meas_pH]
+#     record_id: [Bottle_Tag]      # the Sample tag column Stage QC reads
+#     salinity: [Sal_PSS78]
+#
+# Rules (roap.schema.validate_user_aliases; a violation stops the run):
+#   * keys must be canonical columns (schema.DEFAULT_CONFIG canonical_candidates);
+#   * values must be lists of non-empty strings;
+#   * aliases are matched like column lookup, ignoring case and punctuation,
+#     so an alias may not match any canonical name, any built-in alias or
+#     another user alias (e.g. `Sal` collides with the built-in `sal`).
+#
+# Behaviour:
+#   * user aliases are tried after the built-in aliases, row by row, and the
+#     original columns are kept;
+#   * Stage QC uses its configured TA_COL / PH_COL / PH_TEMP_COL /
+#     SAMPLE_TAG_COL when present; otherwise it falls back to the one raw
+#     synonym (built-in or user alias) that is present, never to a corrected
+#     column;
+#   * a user alias whose values differ from a raw synonym of the same
+#     canonical stops the run, at Stage 1A and again at Stages 2-4.
+#
+# Known limitation: after Stage 1A, ta_umol_kg, ph_observed and
+# dic_calculated_umol_kg may hold corrected values, so they are not compared
+# with an archive alias. On a resumed run (--start-from 06 or later), an
+# archive alias that disagrees only with one of those canonical columns,
+# with no preserved raw column to compare against, is not detected.
+# ---------------------------------------------------------------------------
 compatible_pipeline_version: ">=0.2.0"
+aliases: {}

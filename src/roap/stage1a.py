@@ -29,6 +29,7 @@ from .schema import (
     build_canonical_export,
     build_canonical_inventory,
     build_numeric_candidates_for_canonical,
+    check_user_alias_conflicts,
     choose_duplicate_keys,
 )
 from .stage_config import StageConfig
@@ -69,6 +70,9 @@ def run(
     if "sample_date" in df.columns:
         coerce_datetime(df, "sample_date")
 
+    # User aliases are checked against raw synonyms before anything is
+    # coalesced; here the canonical columns still hold raw input.
+    check_user_alias_conflicts(df, stage_config.schema_aliases, after_stage1a=False)
     df, rename_audit, source_lookup = apply_canonical_schema(
         df, config=config, preserve_original_columns=preserve_original_columns
     )
@@ -104,6 +108,7 @@ def run(
         "input_csv": source,
         "config_source": stage_config.source,
         "config_warnings": list(stage_config.warnings),
+        "schema_aliases": stage_config.aliases_provenance(),
         "parameters": {
             "DUPLICATE_KEYS": list(override) if override else None,
             "DUPLICATE_KEYS_USED": dup_keys,
@@ -141,7 +146,7 @@ def run(
         },
         manifest=manifest,
         input_file=source,
-        config_files=[stage_config.source],
+        config_files=[stage_config.source, stage_config.aliases_source],
         bundle_name=NOTEBOOK,
     )
 

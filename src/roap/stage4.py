@@ -35,7 +35,7 @@ from .common import (
     safe_str_series,
     utc_stamp,
 )
-from .schema import DEFAULT_CONFIG, normalize_carbonate_unit, normalize_ph_scale
+from .schema import DEFAULT_CONFIG, check_user_alias_conflicts, normalize_carbonate_unit, normalize_ph_scale
 from .stage_result import StageResult, json_text, package_versions
 
 if TYPE_CHECKING:
@@ -1424,6 +1424,9 @@ def run(
     df = normalize_columns(df.copy())
     df["source_file_stage4"] = str(source) if source is not None else ""
     df["stage4_processed_utc"] = utc_stamp()
+    # User aliases are checked before precedence coalescing so a conflict
+    # with a preserved raw column stops the run instead of only warning.
+    check_user_alias_conflicts(df, stage_config.schema_aliases, after_stage1a=True)
     df, alias_resolution = materialize_canonical_aliases(df, config["canonical_aliases"], notes)
     # Required key columns are the hard Stage 4 contract. Required analysis
     # columns are handled separately so they can become explicit FAIL reasons.
@@ -1570,6 +1573,7 @@ codes. Does NOT rebuild chemistry or overwrite Stage 3 QC flags.
         "input_csv": source,
         "config_source": stage_config.source,
         "config_warnings": list(stage_config.warnings),
+        "schema_aliases": stage_config.aliases_provenance(),
         "parameters": {},
         "policies": {
             "range_policy": asdict(policy),
@@ -1624,6 +1628,6 @@ codes. Does NOT rebuild chemistry or overwrite Stage 3 QC flags.
         texts={"logs/effective_config.json": json_text(config)},
         manifest=manifest,
         input_file=source,
-        config_files=[stage_config.source],
+        config_files=[stage_config.source, stage_config.aliases_source],
         bundle_name=NOTEBOOK,
     )
