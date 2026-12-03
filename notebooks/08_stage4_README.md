@@ -171,7 +171,7 @@ the same run (#16), built by `roap.qc_flag_export.build_qc_flag_export`.
   (oxygen, nutrients, chlorophyll) and 0 for a calculated value. Flag 6 (median
   of replicates) is not produced. `FLAG_RULES` in the module is the one table
   that ties each check to its parameters; row-level checks (missing key,
-  duplicates, replicate conflicts, unknown solver or input pair, DIC audit not
+  duplicates, replicate conflicts, missing carbonate provenance, DIC audit not
   run) change no parameter flag and show only in the verdict columns.
 - No empty cell: a missing number is `-999`, missing text or date is the text
   `-999`. A value is `-999` exactly when its flag is 9; an input value that is

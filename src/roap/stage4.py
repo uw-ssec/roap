@@ -720,23 +720,12 @@ def coerce_and_standardize(df: pd.DataFrame, notes: List[str]) -> pd.DataFrame:
 
 # Carbonate provenance beyond the solver and input pair, each required on rows
 # with calculated outputs (data-standards "Provenance Metadata", #16):
-# column -> (row flag, audit flag, FAIL reason code).
+# column -> row flag. add_readiness_status spells out their audit flags and
+# reason codes so the QC-flag export guard can read them (#119).
 _PROVENANCE_REQUIRED = {
-    "carbonate_constants": (
-        "flag_carbonate_constants_unknown",
-        "flag_audit_unknown_carbonate_constants",
-        "unknown_carbonate_constants",
-    ),
-    "carbonate_ph_scale": (
-        "flag_carbonate_ph_scale_unknown",
-        "flag_audit_unknown_carbonate_ph_scale",
-        "unknown_carbonate_ph_scale",
-    ),
-    "carbonate_output_temperature": (
-        "flag_carbonate_output_temperature_unknown",
-        "flag_audit_unknown_carbonate_output_temperature",
-        "unknown_carbonate_output_temperature",
-    ),
+    "carbonate_constants": "flag_carbonate_constants_unknown",
+    "carbonate_ph_scale": "flag_carbonate_ph_scale_unknown",
+    "carbonate_output_temperature": "flag_carbonate_output_temperature_unknown",
 }
 
 
@@ -755,7 +744,7 @@ def _flag_unknown_provenance(out: pd.DataFrame) -> None:
         if "carbon_input_pair_used" in out.columns
         else has_calc
     ).astype("boolean")
-    for col, (flag, _, _) in _PROVENANCE_REQUIRED.items():
+    for col, flag in _PROVENANCE_REQUIRED.items():
         out[flag] = (has_calc & ~_has_value(out[col]) if col in out.columns else has_calc).astype("boolean")
 
 
@@ -1214,8 +1203,15 @@ def add_readiness_status(
     out["flag_audit_unknown_input_pair"] = (
         has_calculated_output & _bcol(out, "flag_carbon_input_pair_unknown").fillna(False)
     ).astype("boolean")
-    for flag, audit_flag, _ in _PROVENANCE_REQUIRED.values():
-        out[audit_flag] = (has_calculated_output & _bcol(out, flag).fillna(False)).astype("boolean")
+    out["flag_audit_unknown_carbonate_constants"] = (
+        has_calculated_output & _bcol(out, "flag_carbonate_constants_unknown").fillna(False)
+    ).astype("boolean")
+    out["flag_audit_unknown_carbonate_ph_scale"] = (
+        has_calculated_output & _bcol(out, "flag_carbonate_ph_scale_unknown").fillna(False)
+    ).astype("boolean")
+    out["flag_audit_unknown_carbonate_output_temperature"] = (
+        has_calculated_output & _bcol(out, "flag_carbonate_output_temperature_unknown").fillna(False)
+    ).astype("boolean")
 
     out["flag_audit_strict_dic_fail"] = _bcol(out, "flag_dic_species_audit_strict")
     out["flag_audit_dic_unit_mismatch"] = _bcol(out, "flag_dic_species_unit_mismatch_audit")
@@ -1251,9 +1247,10 @@ def add_readiness_status(
         | out["flag_audit_dic_unit_mismatch"].fillna(False)
         | out["flag_audit_unknown_solver"].fillna(False)
         | out["flag_audit_unknown_input_pair"].fillna(False)
+        | out["flag_audit_unknown_carbonate_constants"].fillna(False)
+        | out["flag_audit_unknown_carbonate_ph_scale"].fillna(False)
+        | out["flag_audit_unknown_carbonate_output_temperature"].fillna(False)
     )
-    for _, audit_flag, _ in _PROVENANCE_REQUIRED.values():
-        severe = severe | out[audit_flag].fillna(False)
 
     review = (
         out["flag_audit_duplicate_complete_key"].fillna(False)
@@ -1276,7 +1273,9 @@ def add_readiness_status(
         ("flag_audit_dic_unit_mismatch", "strict_dic_unit_mismatch"),
         ("flag_audit_unknown_solver", "unknown_solver"),
         ("flag_audit_unknown_input_pair", "unknown_input_pair"),
-        *((audit_flag, reason) for _, audit_flag, reason in _PROVENANCE_REQUIRED.values()),
+        ("flag_audit_unknown_carbonate_constants", "unknown_carbonate_constants"),
+        ("flag_audit_unknown_carbonate_ph_scale", "unknown_carbonate_ph_scale"),
+        ("flag_audit_unknown_carbonate_output_temperature", "unknown_carbonate_output_temperature"),
     ]
 
     review_def = [

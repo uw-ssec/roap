@@ -177,6 +177,9 @@ NOT_MAPPED: Dict[str, str] = {
     "flag_stage2_replicate_conflict_carried": "replicate conflict or replicate SD exceeded",
     "flag_solver_unknown": "calculation provenance, not a value",
     "flag_carbon_input_pair_unknown": "calculation provenance, not a value",
+    "flag_carbonate_constants_unknown": "calculation provenance, not a value",
+    "flag_carbonate_ph_scale_unknown": "calculation provenance, not a value",
+    "flag_carbonate_output_temperature_unknown": "calculation provenance, not a value",
     "flag_dic_species_audit_not_run": "the DIC audit did not run",
     "flag_dic_species_values_missing_audit": "DIC audit values missing",
 }
