@@ -438,7 +438,7 @@ def materialize_canonical_aliases(
             candidates.append(canonical)
 
         for alias in aliases:
-            found = first_existing(out, [alias])
+            found = first_existing(out, [alias], canonical=canonical)
             if found is not None and found not in candidates:
                 candidates.append(found)
 

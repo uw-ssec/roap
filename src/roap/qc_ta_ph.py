@@ -1839,6 +1839,12 @@ def run(
         "STANDARD_TAG_PREFIX": prefixes["STANDARD"],
     }
     user_aliases = stage_config.schema_aliases
+    from .schema import DEFAULT_CONFIG as SCHEMA_DEFAULTS
+
+    sample_type_cols = [
+        *SCHEMA_DEFAULTS["canonical_candidates"]["sample_type"],
+        *(user_aliases or {}).get("sample_type", []),
+    ]
 
     result = StageResult(
         stage="qc",
@@ -1865,6 +1871,15 @@ def run(
         tag_param = cols["SAMPLE_TAG_COL"]
 
         df_out = df.copy()
+        # A row declared CRM/Standard in sample_type (or an alias of it) whose
+        # Tag gives another role stops the run before any correction (#17).
+        row_roles.check_declared_row_roles(
+            df_out,
+            prefixes,
+            tag_col=resolve_col(df_out, tag_param),
+            sample_type_cols=sample_type_cols,
+            where=f"sheet {str(sheet_name)!r}",
+        )
         # Decide each row's role once, from the Tag prefix (ADR-0006); every
         # later Stage reads the row_role column instead of re-deriving it.
         df_out[row_roles.ROW_ROLE_COL] = row_roles.assign_row_roles(

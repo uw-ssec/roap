@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 import pandas as pd
 
 from . import row_roles
+from .qc_flag_export import build_qc_flag_export
 from .common import (
     empty_float_series,
     empty_string_series,
@@ -713,6 +714,12 @@ def coerce_and_standardize(df: pd.DataFrame, notes: List[str]) -> pd.DataFrame:
         else:
             out[col] = pd.Series(False, index=out.index, dtype="boolean")
 
+    _flag_unknown_provenance(out)
+    return out
+
+
+def _flag_unknown_provenance(out: pd.DataFrame) -> None:
+    """Flag rows with calculated outputs but no solver or input pair, in place."""
     out["has_calculated_carbonate_output"] = _merge_calculated_output_presence(out)
 
     has_calc = out["has_calculated_carbonate_output"].fillna(False)
@@ -726,8 +733,6 @@ def coerce_and_standardize(df: pd.DataFrame, notes: List[str]) -> pd.DataFrame:
         if "carbon_input_pair_used" in out.columns
         else has_calc
     ).astype("boolean")
-
-    return out
 
 
 # =============================================================================
@@ -1445,6 +1450,8 @@ def run(
     carbonate_note, carbonate_meta = "Skipped (not enabled).", {}
     if carbonate_calc or bool(cc_cfg.get("enabled", False)):
         df, carbonate_note, carbonate_meta = _run_carbonate_calc(df, cc_cfg)
+        # The calculation stamps solver and input pair on the rows it computes.
+        _flag_unknown_provenance(df)
 
     dup_keys = [str(k).strip() for k in config.get("duplicate_keys", []) if str(k).strip()]
     key_missing = missing_key_rows(df, required_key_cols)
@@ -1486,6 +1493,15 @@ def run(
         missing_key_idx=key_missing.index,
         required_analysis_missing_idx=analysis_missing.index,
     )
+
+    # The Frontiers 2021 QC-flag export (#16): Sample rows only, so it needs
+    # the row roles Stage QC decides. Inputs written before row_role existed
+    # get no export, and the run goes on as before.
+    data = {"data/analysis_ready.csv": df}
+    if row_roles.ROW_ROLE_COL in df.columns:
+        data["data/analysis_ready_export.csv"] = build_qc_flag_export(df, range_summary, range_flags_df)
+    else:
+        notes.append("No row_role column, so the QC-flag export was not written.")
 
     status_counts = (
         df["analysis_audit_status"].value_counts(dropna=False).rename_axis("status").reset_index(name="count")
@@ -1560,6 +1576,7 @@ codes. Does NOT rebuild chemistry or overwrite Stage 3 QC flags.
 
 ## Main outputs
 - analysis-ready CSV: `data/analysis_ready.csv`
+- QC-flag export (Sample rows, 0-9 flags, -999 for missing): `data/analysis_ready_export.csv`
 - range_flags_long: `tables/range_flags_long.csv`
 - dic_species_audit: `tables/dic_species_audit.csv`
 """
@@ -1612,7 +1629,7 @@ codes. Does NOT rebuild chemistry or overwrite Stage 3 QC flags.
     )
     return StageResult(
         stage="stage4",
-        data={"data/analysis_ready.csv": df},
+        data=data,
         tables={
             "tables/column_inventory.csv": inventory_df,
             "tables/missingness_top40.csv": inventory_df.head(40),
