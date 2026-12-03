@@ -39,6 +39,18 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   oxygen and nutrients, calculated values and their provenance, measured DIC
   (#114) and aliases on a resumed run. `tests/test_frontiers_schema_audit.py`
   fails when a canonical column or Table 1 header is missing from the page (#15)
+- Stage 4 writes `data/analysis_ready_export.csv` (and its Parquet twin), a
+  Frontiers 2021 view of the final data: Sample rows only, a fixed column list,
+  an integer `<column>_qc_flag` (Table 2: 0, 1, 2, 3, 4 or 9) after every
+  measured and calculated parameter, and `-999` for every missing number, text
+  or date. A check that leads to FAIL gives 4, one that leads to REVIEW gives 3;
+  otherwise a range-checked measurement is 2, an unchecked one 1 and a
+  calculated value 0. Row-level checks change no parameter flag. Measured DIC
+  from a workbook is flagged 0 (#114), and with the Stage 4 carbonate
+  calculation on the Stage 3 consistency flags still describe the imported
+  values; a failed TA CRM batch or pH-standard check does not change Sample
+  flags. `analysis_ready.csv`, every other output and the verdicts are unchanged
+  (#16)
 
 ### Changed
 

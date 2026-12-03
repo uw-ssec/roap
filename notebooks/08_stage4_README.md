@@ -108,6 +108,8 @@ review, decide.
     data/
         analysis_ready.csv              # the final deliverable
         analysis_ready.parquet
+        analysis_ready_export.csv       # Frontiers 2021 QC-flag export (see below)
+        analysis_ready_export.parquet
     tables/
         column_inventory.csv
         missingness_top40.csv
@@ -138,6 +140,32 @@ review, decide.
 - `analysis_audit_reason_fail`, `analysis_audit_reason_review`,
   `analysis_audit_reason_codes` (string columns, semicolon-joined).
 - **`analysis_audit_status`** — the verdict column.
+
+**What's in `analysis_ready_export.csv`?** The Frontiers 2021 submission view of
+the same run (#16), built by `roap.qc_flag_export.build_qc_flag_export`.
+`analysis_ready.csv` is unchanged and keeps its blanks.
+
+- Sample rows only; CRM and Standard rows are not exported.
+- A fixed column list, always written: identity, position, the measured and
+  calculated parameters, carbonate provenance, `analysis_audit_status` and
+  `analysis_audit_reason_codes`. A column the run does not have is all missing.
+- Every measured and calculated parameter is followed by an integer
+  `<column>_qc_flag` (Table 2): 9 missing, 4 a check that leads to FAIL fired on
+  it, 3 a check that leads to REVIEW fired on it, else 2 for a measured value
+  Stage 4's range check ran on, 1 for a measured value nothing in ROAP checks
+  (oxygen, nutrients, chlorophyll) and 0 for a calculated value. Flag 6 (median
+  of replicates) is not produced. `FLAG_RULES` in the module is the one table
+  that ties each check to its parameters; row-level checks (missing key,
+  duplicates, replicate conflicts, unknown solver or input pair, DIC audit not
+  run) change no parameter flag and show only in the verdict columns.
+- No empty cell: a missing number is `-999`, missing text or date is the text
+  `-999`. A value is `-999` exactly when its flag is 9.
+
+Known limits: measured DIC that a workbook supplies lands in the calculated DIC
+column (#114), so it is flagged 0. With the Stage 4 carbonate calculation on,
+Stage 3's consistency flags were computed on the imported values, not the
+recomputed ones. A failed TA CRM batch or pH-standard check does not change
+Sample flags.
 
 ---
 
