@@ -44,6 +44,9 @@ replicate_group_n,float64,8,29.63,1,1.0
 sample_id,string,8,29.63,19,OA-2024-001
 calc_pressure_dbar,float64,7,25.93,20,11.92
 carbon_input_pair_used,string,7,25.93,1,synthetic TA + pH_observed
+carbonate_constants,object,7,25.93,1,synthetic_example_generator
+carbonate_output_temperature,object,7,25.93,1,synthetic_example_generator
+carbonate_ph_scale,object,7,25.93,1,total
 carbonate_solver,string,7,25.93,1,synthetic_example_generator
 chlorophyll,float64,7,25.93,20,3.85
 chlorophyll_role,object,7,25.93,1,measured

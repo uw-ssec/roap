@@ -118,7 +118,7 @@ def test_example_output_has_checked_provenance(default_output: pd.DataFrame, col
     assert _empty_cells(rows, col) == []
 
 
-@pytest.mark.parametrize("col", [pytest.param(c, marks=GAP) for c in UNCHECKED_PROVENANCE])
+@pytest.mark.parametrize("col", UNCHECKED_PROVENANCE)
 def test_example_output_has_unchecked_provenance(default_output: pd.DataFrame, col: str) -> None:
     rows = _derived_sample_rows(default_output)
     assert _empty_cells(rows, col) == []
