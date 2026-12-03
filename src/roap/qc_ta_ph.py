@@ -834,11 +834,11 @@ def crm_repeatability_table(
     Raises ``ValueError`` when ``crm_repeatability_skip_reason`` gives a
     reason not to build the table.
     """
-    reason =crm_repeatability_skip_reason(group_by)
+    reason = crm_repeatability_skip_reason(group_by)
     if reason is not None:
         raise ValueError(reason)
     # GROUP_BY may be crm_batch_used itself; it is then a key only once.
-    keys =["crm_batch_used", *([group_by] if group_by and group_by != "crm_batch_used" else [])]
+    keys = ["crm_batch_used", *([group_by] if group_by and group_by != "crm_batch_used" else [])]
     columns = [*keys, *CRM_REPEATABILITY_COLUMNS[1:]]
     detected = df.loc[row_roles.is_crm(df)]
     if detected.empty:
