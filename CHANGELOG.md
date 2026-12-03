@@ -86,8 +86,8 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   now record the `opt_k_carbonic`, `opt_k_bisulfate`, `opt_total_borate`,
   `opt_k_fluoride` and `opt_pH_scale` settings PyCO2SYS ran with, instead of
   always saying Lueker 2000 and total. A setting without a checked name is
-  written as `opt_<name>=<code>`. The defaults give the same strings as
-  before (#16)
+  written as `opt_<name>=<code>`. The defaults give the same strings as before
+  (#16)
 - With `carbonate_calc` enabled, Stage 4 no longer fails a recomputed row with
   `unknown_solver` or `unknown_input_pair` when the row arrived without a solver
   or input pair. Stage 4 now sets `flag_solver_unknown` and
