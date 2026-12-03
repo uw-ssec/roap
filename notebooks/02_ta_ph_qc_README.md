@@ -124,6 +124,11 @@ tables.
   salinity for traceability only).
 - A sheet with no CRM rows gets the file with its header and no rows, as
   `ta_crm_qc.csv` does.
+- If the `GROUP_BY` column has the same name as one of the table's own columns
+  (`parameter`, `unit`, `n`, `mean`, `sd`, `certified_value`,
+  `mean_minus_certified`, `n_excluded`), the file is not written for that sheet
+  and the TA report's diagnostics (and the manifest's `ta_summary`) say why;
+  every other output is unchanged.
 
 **Naming choices, and why**
 

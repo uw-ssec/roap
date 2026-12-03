@@ -66,6 +66,7 @@ __all__ = [
     "apply_ta_sop_auto_rule",
     "apply_ta_crm_correction",
     "CRM_REPEATABILITY_COLUMNS",
+    "crm_repeatability_skip_reason",
     "crm_repeatability_table",
     "rm_ta_diff_qc_figure",
     "ta_markdown_report",
@@ -795,6 +796,20 @@ CRM_REPEATABILITY_COLUMNS: List[str] = [
 ]
 
 
+def crm_repeatability_skip_reason(group_by: Optional[str]) -> Optional[str]:
+    """Why crm_repeatability.csv cannot be written for this group column, or None.
+
+    A group column named like one of the table's own non-key columns would
+    be overwritten by it, so the table is left out instead.
+    """
+    if group_by and group_by in CRM_REPEATABILITY_COLUMNS[1:]:
+        return (
+            f"crm_repeatability.csv was not written: the TA correction group column "
+            f"'{group_by}' has the same name as one of that table's columns."
+        )
+    return None
+
+
 def crm_repeatability_table(
     df: pd.DataFrame,
     crm_qc: pd.DataFrame,
@@ -815,9 +830,15 @@ def crm_repeatability_table(
     counts the group's other detected CRM rows. ``mean_minus_certified`` is
     mean minus certified TA, the opposite sign of ``ta_diff_umolkg``. TA is
     the only parameter with a certified value in Stage QC.
+
+    Raises ``ValueError`` when ``crm_repeatability_skip_reason`` gives a
+    reason not to build the table.
     """
+    reason =crm_repeatability_skip_reason(group_by)
+    if reason is not None:
+        raise ValueError(reason)
     # GROUP_BY may be crm_batch_used itself; it is then a key only once.
-    keys = ["crm_batch_used", *([group_by] if group_by and group_by != "crm_batch_used" else [])]
+    keys =["crm_batch_used", *([group_by] if group_by and group_by != "crm_batch_used" else [])]
     columns = [*keys, *CRM_REPEATABILITY_COLUMNS[1:]]
     detected = df.loc[row_roles.is_crm(df)]
     if detected.empty:
@@ -1871,9 +1892,13 @@ def run(
             )
             result.tables[f"{root}/qc/ta_crm_qc.csv"] = crm_qc
             result.tables[f"{root}/qc/ta_corrections.csv"] = ta_corr_table
-            result.tables[f"{root}/qc/crm_repeatability.csv"] = crm_repeatability_table(
-                df_out, crm_qc, ta_col=cols["TA_COL"], group_by=ta_summary["group_by"]
-            )
+            skip_reason = crm_repeatability_skip_reason(ta_summary["group_by"])
+            if skip_reason is None:
+                result.tables[f"{root}/qc/crm_repeatability.csv"] = crm_repeatability_table(
+                    df_out, crm_qc, ta_col=cols["TA_COL"], group_by=ta_summary["group_by"]
+                )
+            else:
+                ta_summary["diagnostics"].append(skip_reason)
             result.reports[f"{root}/reports/ta_crm_report.md"] = ta_markdown_report(
                 xlsx_path=workbook,
                 sheet_name=str(sheet_name),

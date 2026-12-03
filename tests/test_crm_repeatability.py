@@ -246,3 +246,38 @@ def test_group_by_a_case_variant_of_the_batch_column_is_its_own_key() -> None:
     assert table.columns.tolist() == ["crm_batch_used", "CRM_Batch_Used", *CRM_REPEATABILITY_COLUMNS[1:]]
     assert table["CRM_Batch_Used"].tolist() == corr["CRM_Batch_Used"].tolist()
     assert table["n"].tolist() == corr["ta_corr_n"].tolist()
+
+
+def test_group_column_named_like_a_table_column_skips_only_the_table(monkeypatch) -> None:
+    # GROUP_BY=mean runs on main. The table would overwrite the group values
+    # with its own mean column, so it is not written and the TA report and
+    # manifest say why; every other output is unchanged.
+    def run_mean():
+        cfg = load_stage_config("qc")
+        cfg.load_crm_values(CRM_VALUES)
+        sheets = read_excel_sheets(WORKBOOK, 0)
+        df = sheets["oa_data"].copy()
+        df["mean"] = ["d1" if i % 2 else "d2" for i in range(len(df))]
+        sheets["oa_data"] = df
+        return qc_ta_ph.run(sheets, cfg, {"WRITE_PLOTS": False, "GROUP_BY": "mean"}, source=str(WORKBOOK))
+
+    with pytest.raises(ValueError, match="'mean'"):
+        crm_repeatability_table(*_two_batch_frames(), ta_col="ta", group_by="mean")
+
+    result = run_mean()
+    assert "sheet_oa_data/qc/crm_repeatability.csv" not in result.tables
+    note = qc_ta_ph.crm_repeatability_skip_reason("mean")
+    assert "'mean'" in note
+    ta_summary = result.manifest["sheet_summaries"]["oa_data"]["ta_summary"]
+    assert note in ta_summary["diagnostics"]
+    assert f"- {note}" in result.reports["sheet_oa_data/reports/ta_crm_report.md"]
+
+    # The same run with the table stubbed out stands in for main.
+    monkeypatch.setattr(qc_ta_ph, "crm_repeatability_skip_reason", lambda group_by: None)
+    monkeypatch.setattr(qc_ta_ph, "crm_repeatability_table", lambda *a, **k: pd.DataFrame())
+    baseline = run_mean()
+    baseline.tables.pop("sheet_oa_data/qc/crm_repeatability.csv")
+    assert note not in baseline.manifest["sheet_summaries"]["oa_data"]["ta_summary"]["diagnostics"]
+    assert result.tables.keys() == baseline.tables.keys()
+    for rel, frame in result.tables.items():
+        pd.testing.assert_frame_equal(frame, baseline.tables[rel])
