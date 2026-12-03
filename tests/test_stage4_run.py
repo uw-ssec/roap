@@ -55,6 +55,7 @@ def test_run_returns_every_stage4_file_and_does_no_disk_io(tmp_path, monkeypatch
     assert not list(tmp_path.iterdir())
     assert set(files) == {
         "data/analysis_ready.csv",
+        "data/analysis_ready_export.csv",
         *(f"tables/{name}.csv" for name in (
             "column_inventory", "missingness_top40", "canonical_presence", "alias_resolution",
             "missing_key_rows", "duplicates_by_keys", "range_check_summary", "range_flags_long",
