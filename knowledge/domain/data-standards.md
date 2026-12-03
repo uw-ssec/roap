@@ -19,17 +19,28 @@ Paper: https://www.frontiersin.org/articles/10.3389/fmars.2021.705638
 
 ### 1. Column Headers - Clarified Names
 
-Replace WOCE abbreviations with human-readable names:
+Replace WOCE Exchange abbreviations with human-readable names (WOCE → Table 1
+header → nearest ROAP column). Table 1 oxygen and nutrients are μmol/kg.
 
-- SILCAT → Silicate → silicate_umol_l
-- NH4 → Ammonium → ammonium_umol_l
-- PHSPHT → Phosphate → phosphate_umol_l
-- NTRZ → Nitrate+Nitrite → nitrate_nitrite_umol_l
-- OXYGEN → Oxygen → oxygen_umol_l
-- CHLA → Chlorophyll → chlorophyll_umol_l
-- ALKALI → Total Alkalinity → ta_umol_kg
-- TCARB → DIC → dic_calculated_umol_kg
-- PH_TOT → pH (Total) → ph_observed + ph_scale_observed
+- SILCAT → Silicate → silicate_umol_kg (silicate_umol_l is per litre: a
+  deviation)
+- PHSPHT → Phosphate → phosphate_umol_kg (phosphate_umol_l is per litre: a
+  deviation)
+- NO2 + NO3 → Nitrate_and_Nitrite → nitrate_nitrite_umol_kg
+  (nitrate_nitrite_umol_l is per litre: a deviation)
+- NH4 → Ammonium → not carried
+- OXYGEN → Oxygen → none; oxygen_umol_l is per litre, a deviation
+- CHLORA → Chl_a (μg/kg, HPLC) → chlorophyll, which records no unit: a deviation
+- ALKALI → TA → ta_umol_kg
+- TCARBN → DIC (measured) → none yet. dic_calculated_umol_kg holds calculated
+  DIC, and measured DIC currently lands in it too (#114).
+- PH_TOT → pH_T_measured → ph_observed, only when ph_scale_observed is total,
+  the method is spectrophotometric, and the value is reported at the measurement
+  temperature (TEMP_pH) and 0 dbar applied pressure. Electrode pH is
+  `pH_T_measured (electrode)`.
+
+The full column-by-column comparison, including conditional matches, is in
+[docs/schema-deviations.md](../../docs/schema-deviations.md).
 
 ROAP Implementation: schema.py canonical_candidates maps aliases → canonical.
 Config-driven override via schema_aliases.yaml.
