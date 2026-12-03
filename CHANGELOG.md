@@ -50,6 +50,18 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   Stage 1B's `classify_rows_sample` and `qc_ta_ph`'s `detect_ta_crm_rows` /
   `detect_phstd_rows` are removed. Stage 1B and later need the `row_role`
   column, so rerun Stage QC on outputs written before this release (#40)
+- **Breaking:** Stage 4 now FAILs a row with calculated carbonate values that is
+  missing `carbonate_constants`, `carbonate_ph_scale` or
+  `carbonate_output_temperature`, as it already did for `carbonate_solver` and
+  `carbon_input_pair_used`. The new reason codes are `unknown_constants`,
+  `unknown_ph_scale` and `unknown_output_temperature`, with row flags
+  `flag_carbonate_<column>_unknown` and audit flags `flag_audit_unknown_*`.
+  Blank and whitespace values count as missing. With `carbonate_calc` off, a
+  workbook that has calculated carbonate values but none of the three columns
+  now FAILs every such row. Supply them with
+  `tools/stamp_carbonate_provenance.py`, or set `carbonate_calc.enabled` so
+  Stage 4 calculates and stamps them. The example workbook now carries the three
+  columns with synthetic labels, so its verdicts are unchanged (#16)
 
 ### Deprecated
 

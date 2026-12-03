@@ -44,14 +44,17 @@ downstream modelling code that takes `analysis_ready.csv` and filters on
 ## 2. The severity ladder
 
 ```
-        +-------------------------+
-FAIL    | missing_key             |  ← any required key column null
-        | stage3_strict_issue     |  ← Stage 3's strict flag was True
-        | strict_dic_species_fail |  ← strict DIC species-sum failed
-        | strict_dic_unit_mismatch|  ← DIC species units disagree
-        | unknown_solver          |  ← carbonate_solver field is missing
-        | unknown_input_pair      |  ← carbon_input_pair_used is missing
-        +-------------------------+
+        +----------------------------+
+FAIL    | missing_key                |  ← any required key column null
+        | stage3_strict_issue        |  ← Stage 3's strict flag was True
+        | strict_dic_species_fail    |  ← strict DIC species-sum failed
+        | strict_dic_unit_mismatch   |  ← DIC species units disagree
+        | unknown_solver             |  ← carbonate_solver field is missing
+        | unknown_input_pair         |  ← carbon_input_pair_used is missing
+        | unknown_constants          |  ← carbonate_constants is missing
+        | unknown_ph_scale           |  ← carbonate_ph_scale is missing
+        | unknown_output_temperature |  ← carbonate_output_temperature is missing
+        +----------------------------+
               FAIL beats REVIEW
         +-----------------------------+
 REVIEW  | duplicate_complete_key      |  ← duplicate row, all keys filled
@@ -68,6 +71,17 @@ REVIEW  | duplicate_complete_key      |  ← duplicate row, all keys filled
 PASS    | (no flags above fired)
         +------+
 ```
+
+The five `unknown_*` provenance codes apply only to rows with calculated
+carbonate values. Blank, whitespace and missing values all count as missing, and
+an absent column fails every such row. When `carbonate_calc` is enabled, Stage 4
+checks again after the calculation, which stamps all five on the rows it
+computes. Otherwise supply them in the workbook, for example with
+`tools/stamp_carbonate_provenance.py`. Each code has a row flag
+(`flag_solver_unknown`, `flag_carbon_input_pair_unknown`,
+`flag_carbonate_constants_unknown`, `flag_carbonate_ph_scale_unknown`,
+`flag_carbonate_output_temperature_unknown`) and an audit flag
+(`flag_audit_unknown_*`).
 
 **Flags are advisory — nothing is deleted.** The full row, every original
 column, every flag column, and the verdict are all written to

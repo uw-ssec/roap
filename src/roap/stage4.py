@@ -717,8 +717,30 @@ def coerce_and_standardize(df: pd.DataFrame, notes: List[str]) -> pd.DataFrame:
     return out
 
 
+# Carbonate provenance beyond the solver and input pair, each required on rows
+# with calculated outputs (data-standards "Provenance Metadata", #16):
+# column -> (row flag, audit flag, FAIL reason code).
+_PROVENANCE_REQUIRED = {
+    "carbonate_constants": (
+        "flag_carbonate_constants_unknown",
+        "flag_audit_unknown_constants",
+        "unknown_constants",
+    ),
+    "carbonate_ph_scale": (
+        "flag_carbonate_ph_scale_unknown",
+        "flag_audit_unknown_ph_scale",
+        "unknown_ph_scale",
+    ),
+    "carbonate_output_temperature": (
+        "flag_carbonate_output_temperature_unknown",
+        "flag_audit_unknown_output_temperature",
+        "unknown_output_temperature",
+    ),
+}
+
+
 def _flag_unknown_provenance(out: pd.DataFrame) -> None:
-    """Flag rows with calculated outputs but no solver or input pair, in place."""
+    """Flag rows with calculated outputs but missing carbonate provenance, in place."""
     out["has_calculated_carbonate_output"] = _merge_calculated_output_presence(out)
 
     has_calc = out["has_calculated_carbonate_output"].fillna(False)
@@ -732,6 +754,8 @@ def _flag_unknown_provenance(out: pd.DataFrame) -> None:
         if "carbon_input_pair_used" in out.columns
         else has_calc
     ).astype("boolean")
+    for col, (flag, _, _) in _PROVENANCE_REQUIRED.items():
+        out[flag] = (has_calc & ~_has_value(out[col]) if col in out.columns else has_calc).astype("boolean")
 
 
 # =============================================================================
@@ -1189,6 +1213,8 @@ def add_readiness_status(
     out["flag_audit_unknown_input_pair"] = (
         has_calculated_output & _bcol(out, "flag_carbon_input_pair_unknown").fillna(False)
     ).astype("boolean")
+    for flag, audit_flag, _ in _PROVENANCE_REQUIRED.values():
+        out[audit_flag] = (has_calculated_output & _bcol(out, flag).fillna(False)).astype("boolean")
 
     out["flag_audit_strict_dic_fail"] = _bcol(out, "flag_dic_species_audit_strict")
     out["flag_audit_dic_unit_mismatch"] = _bcol(out, "flag_dic_species_unit_mismatch_audit")
@@ -1225,6 +1251,8 @@ def add_readiness_status(
         | out["flag_audit_unknown_solver"].fillna(False)
         | out["flag_audit_unknown_input_pair"].fillna(False)
     )
+    for _, audit_flag, _ in _PROVENANCE_REQUIRED.values():
+        severe = severe | out[audit_flag].fillna(False)
 
     review = (
         out["flag_audit_duplicate_complete_key"].fillna(False)
@@ -1247,6 +1275,7 @@ def add_readiness_status(
         ("flag_audit_dic_unit_mismatch", "strict_dic_unit_mismatch"),
         ("flag_audit_unknown_solver", "unknown_solver"),
         ("flag_audit_unknown_input_pair", "unknown_input_pair"),
+        *((audit_flag, reason) for _, audit_flag, reason in _PROVENANCE_REQUIRED.values()),
     ]
 
     review_def = [

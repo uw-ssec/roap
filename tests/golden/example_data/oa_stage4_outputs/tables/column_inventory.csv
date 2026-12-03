@@ -167,6 +167,9 @@ flag_calc_temperature_missing,bool,0,0.0,1,False
 flag_calc_temperature_non_numeric,bool,0,0.0,1,False
 flag_calc_temperature_out_of_range,bool,0,0.0,1,False
 flag_carbon_input_pair_unknown,boolean,0,0.0,1,False
+flag_carbonate_constants_unknown,boolean,0,0.0,1,False
+flag_carbonate_output_temperature_unknown,boolean,0,0.0,1,False
+flag_carbonate_ph_scale_unknown,boolean,0,0.0,1,False
 flag_co2aq_negative,bool,0,0.0,1,False
 flag_co3_negative,bool,0,0.0,1,False
 flag_core_chemistry_missing,bool,0,0.0,1,False

@@ -7,9 +7,8 @@ Stage 3 output for the example data and check both halves: the columns are
 filled on the real output, and a missing value (NaN, empty or whitespace) fails
 the row.
 
-Stage 4 checks only ``carbonate_solver`` and ``carbon_input_pair_used`` today.
-The tests for the other three columns are strict xfails until Stage 4 checks
-them too; see the P2.3 report for why that change is held back.
+"Checked" are the two columns Stage 4 checked first; the other three
+("unchecked" in the test names) follow the same rule since #16.
 """
 
 from __future__ import annotations
@@ -53,11 +52,6 @@ DERIVED = [
 
 MISSING_VALUES = [np.nan, "", "   "]
 MISSING_IDS = ["nan", "empty", "whitespace"]
-
-GAP = pytest.mark.xfail(
-    strict=True,
-    reason="Stage 4 does not check this provenance column yet (#16, P2.3)",
-)
 
 
 def _stage3() -> pd.DataFrame:
@@ -171,7 +165,62 @@ def test_absent_checked_provenance_column_fails_every_derived_row(col: str) -> N
 
 
 @pytest.mark.parametrize("value", MISSING_VALUES, ids=MISSING_IDS)
-@pytest.mark.parametrize("col", [pytest.param(c, marks=GAP) for c in UNCHECKED_PROVENANCE])
+@pytest.mark.parametrize("col", UNCHECKED_PROVENANCE)
 def test_missing_unchecked_provenance_fails_the_row(target_row, col: str, value) -> None:
     out = _stage4(_blank(col, target_row, value))
     assert out.loc[target_row, "analysis_audit_status"] == "FAIL"
+
+
+# =============================================================================
+# The three later columns follow the solver and input pair rule exactly
+# =============================================================================
+
+NEW_RULE = [
+    ("carbonate_constants", "flag_carbonate_constants_unknown", "unknown_constants"),
+    ("carbonate_ph_scale", "flag_carbonate_ph_scale_unknown", "unknown_ph_scale"),
+    ("carbonate_output_temperature", "flag_carbonate_output_temperature_unknown", "unknown_output_temperature"),
+]
+
+
+@pytest.mark.parametrize("value", MISSING_VALUES, ids=MISSING_IDS)
+@pytest.mark.parametrize(("col", "flag", "reason"), NEW_RULE)
+def test_missing_provenance_sets_flag_and_reason_on_that_row_only(
+    default_output: pd.DataFrame, target_row, col: str, flag: str, reason: str, value
+) -> None:
+    out = _stage4(_blank(col, target_row, value))
+
+    assert bool(out.loc[target_row, flag])
+    assert reason in str(out.loc[target_row, "analysis_audit_reason_fail"]).split(";")
+    others = out.index != target_row
+    assert not out.loc[others, flag].fillna(False).astype(bool).any()
+    pd.testing.assert_series_equal(
+        out.loc[others, "analysis_audit_status"], default_output.loc[others, "analysis_audit_status"]
+    )
+
+
+@pytest.mark.parametrize(("col", "flag", "reason"), NEW_RULE)
+def test_absent_provenance_column_fails_every_derived_row(col: str, flag: str, reason: str) -> None:
+    out = _stage4(_stage3().drop(columns=[col]))
+    rows = _derived_sample_rows(out)
+    assert (rows["analysis_audit_status"] == "FAIL").all()
+    assert rows["analysis_audit_reason_fail"].str.split(";").map(lambda codes: reason in codes).all()
+    # Rows without derived values are not failed for it.
+    underived = out.index.difference(rows.index)
+    assert not out.loc[underived, flag].fillna(False).astype(bool).any()
+
+
+def test_example_provenance_passes_every_new_check(default_output: pd.DataFrame) -> None:
+    for _, flag, _ in NEW_RULE:
+        assert not default_output[flag].fillna(False).astype(bool).any()
+
+
+@pytest.mark.parametrize(("col", "flag", "reason"), NEW_RULE)
+def test_recomputed_row_is_not_failed_for_provenance_the_calculation_stamps(
+    target_row, col: str, flag: str, reason: str
+) -> None:
+    out = _stage4(_blank(col, target_row, ""), carbonate_calc=True)
+
+    assert str(out.loc[target_row, "carbonate_calc_internal"]).upper() == "TRUE"
+    assert str(out.loc[target_row, col]).strip()
+    assert not bool(out.loc[target_row, flag])
+    assert reason not in str(out.loc[target_row, "analysis_audit_reason_codes"]).split(";")
