@@ -23,6 +23,7 @@ from collections.abc import Mapping
 from copy import deepcopy
 from datetime import datetime, timezone
 from html import escape
+from numbers import Real
 from pathlib import Path
 from typing import Any, Optional
 
@@ -213,9 +214,16 @@ def _single_match(
     mapping: dict[str, list[str]],
     key: str,
     requested: str,
+    canonical: str | None = None,
 ) -> str | None:
-    """Return one match and reject ambiguous matches."""
+    """Return one match and reject ambiguous matches.
+
+    A column named exactly ``canonical`` is the canonical column, not a rival
+    alias, so it is set aside when it is one of several matches.
+    """
     matches = mapping.get(key, [])
+    if canonical is not None and len(matches) > 1 and canonical in matches:
+        matches = [m for m in matches if m != canonical]
 
     if len(matches) == 1:
         return matches[0]
@@ -229,7 +237,9 @@ def _single_match(
     return None
 
 
-def _resolve_col_optional(df: pd.DataFrame, name: str) -> str | None:
+def _resolve_col_optional(
+    df: pd.DataFrame, name: str, canonical: str | None = None
+) -> str | None:
     """Resolve a column name, returning None only when there is no match."""
     requested = str(name)
     exact_map, lower_map, canon_map = _build_column_maps(df)
@@ -238,11 +248,11 @@ def _resolve_col_optional(df: pd.DataFrame, name: str) -> str | None:
     if exact_match is not None:
         return exact_match
 
-    lower_match = _single_match(lower_map, requested.lower(), requested)
+    lower_match = _single_match(lower_map, requested.lower(), requested, canonical)
     if lower_match is not None:
         return lower_match
 
-    canon_match = _single_match(canon_map, canonical_colname(requested), requested)
+    canon_match = _single_match(canon_map, canonical_colname(requested), requested, canonical)
     if canon_match is not None:
         return canon_match
 
@@ -269,10 +279,16 @@ def resolve_col(df: pd.DataFrame, name: str) -> str:
     return ""
 
 
-def first_existing(df: pd.DataFrame, candidates) -> str | None:
-    """Return the first candidate that resolves unambiguously to a column."""
+def first_existing(df: pd.DataFrame, candidates, canonical: str | None = None) -> str | None:
+    """Return the first candidate that resolves unambiguously to a column.
+
+    Pass ``canonical`` when the candidates are aliases of that canonical name:
+    a column named exactly ``canonical`` then does not make a loose match
+    ambiguous, so a frame that already holds the canonical column next to the
+    header it came from resolves the same way again.
+    """
     for candidate in candidates:
-        resolved = _resolve_col_optional(df, str(candidate))
+        resolved = _resolve_col_optional(df, str(candidate), canonical)
         if resolved is not None:
             return resolved
     return None
@@ -406,6 +422,53 @@ def _coerce_sheet_selector(sheet: str | int) -> str | int:
     return sheet
 
 
+def _is_missing_sentinel(value: Any) -> bool:
+    """True for a workbook cell holding the Frontiers 2021 missing sentinel.
+
+    The sentinel is any cell numerically equal to -999: the number -999
+    (integer or float, never a bool), or ASCII text that parses to -999 once
+    surrounding whitespace is stripped ("-999", "-999.0", "-999.00", " -999 ").
+    Everything else is a value, including -9999, -99, "- 999" and "−999"
+    (Unicode minus).
+    """
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, Real):
+        return value == -999
+    if isinstance(value, str):
+        text = value.strip()
+        if not text.isascii() or "_" in text:
+            return False
+        try:
+            return float(text) == -999
+        except ValueError:
+            return False
+    return False
+
+
+def _read_excel_sheet(excel: pd.ExcelFile, sheet_name: str | int) -> pd.DataFrame:
+    """Read one sheet, with each missing-sentinel cell read as an empty cell.
+
+    Sentinel cells are masked to missing on the typed read, and only the
+    columns that held one are re-inferred (an int column becomes float64, an
+    object column of datetimes becomes datetime64), to the dtype an empty cell
+    would have given. Other columns are returned as read. Rows are never added
+    or dropped, so a row made only of -999 cells stays as a row with no values.
+    """
+    df = pd.read_excel(excel, sheet_name=sheet_name)
+    sentinel = df.map(_is_missing_sentinel).to_numpy(dtype=bool)
+    if not sentinel.any():
+        return df
+
+    df = df.copy()
+    for j in sentinel.any(axis=0).nonzero()[0]:
+        column = df.iloc[:, j].mask(sentinel[:, j])
+        if column.dtype == object:
+            column = column.infer_objects()
+        df.isetitem(j, column)
+    return df
+
+
 def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFrame]:
     """Read one sheet or all sheets from an Excel workbook.
 
@@ -413,6 +476,10 @@ def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFra
     numeric sheet index. Exact sheet names win before numeric index
     interpretation, so a sheet named "01" is read as the sheet named "01"
     rather than sheet index 1.
+
+    A cell holding the Frontiers 2021 missing sentinel (-999, see
+    ``_is_missing_sentinel``) is read as an empty cell. Rows are never dropped,
+    so a row made only of -999 cells stays as a row with no values.
     """
     xlsx_path = Path(xlsx_path)
 
@@ -426,7 +493,7 @@ def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFra
 
         if text.lower() == "all":
             return {
-                str(name): normalize_columns(pd.read_excel(excel, sheet_name=name))
+                str(name): normalize_columns(_read_excel_sheet(excel, name))
                 for name in excel.sheet_names
             }
 
@@ -457,7 +524,7 @@ def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFra
         die(f"Unsupported sheet selector type: {type(sheet).__name__}")
         sheet_name = ""
 
-    df = pd.read_excel(excel, sheet_name=sheet_name)
+    df = _read_excel_sheet(excel, sheet_name)
     return {sheet_name: normalize_columns(df)}
 
 

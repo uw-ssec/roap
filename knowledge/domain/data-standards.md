@@ -64,8 +64,10 @@ numeric flag per QC field: the median of replicates gets 6, not both 2 and 6.
 Source: Table 2 of the paper
 (https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2021.705638/full#T2).
 
-ROAP: Every numeric measurement → \*\_qc_flag (0-9). Default: 2 (acceptable) or
-9 (missing). Not yet fully implemented (P2.4).
+ROAP: Stage 4's `data/analysis_ready_export.csv` gives each measured and
+calculated parameter a \*\_qc_flag: 9 missing, 4 or 3 when a check that leads to
+FAIL or REVIEW fired on it, else 2 (range-checked), 1 (not checked) or 0
+(calculated). Flag 6 is not produced yet.
 
 ### 3. Missing Values - Universal Sentinel
 
@@ -73,8 +75,8 @@ ROAP: Every numeric measurement → \*\_qc_flag (0-9). Default: 2 (acceptable) o
 - Text: -999 (or empty string)
 - Never: NaN, NA, N/A, null, None, empty string (numeric)
 
-ROAP: Export normalizes to -999. Input accepts blanks/NA/NaN → converts on
-export.
+ROAP: Only `data/analysis_ready_export.csv` writes -999, for both numbers and
+text; every Stage output, `analysis_ready.csv` included, keeps blanks.
 
 ## What the Standard Does Not Cover
 

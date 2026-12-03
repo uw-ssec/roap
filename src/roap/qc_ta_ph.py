@@ -65,6 +65,9 @@ __all__ = [
     # TA CRM
     "apply_ta_sop_auto_rule",
     "apply_ta_crm_correction",
+    "CRM_REPEATABILITY_COLUMNS",
+    "crm_repeatability_skip_reason",
+    "crm_repeatability_table",
     "rm_ta_diff_qc_figure",
     "ta_markdown_report",
     "write_rm_ta_diff_qc_plot",
@@ -776,6 +779,93 @@ def apply_ta_crm_correction(
     }
 
     return out, crm, corr_table, summary
+
+
+# Columns of crm_repeatability.csv. With a TA-correction group column, it
+# follows crm_batch_used.
+CRM_REPEATABILITY_COLUMNS: List[str] = [
+    "crm_batch_used",
+    "parameter",
+    "unit",
+    "n",
+    "mean",
+    "sd",
+    "certified_value",
+    "mean_minus_certified",
+    "n_excluded",
+]
+
+
+def crm_repeatability_skip_reason(group_by: Optional[str]) -> Optional[str]:
+    """Why crm_repeatability.csv cannot be written for this group column, or None.
+
+    A group column named like one of the table's own non-key columns would
+    be overwritten by it, so the table is left out instead.
+    """
+    if group_by and group_by in CRM_REPEATABILITY_COLUMNS[1:]:
+        return (
+            f"crm_repeatability.csv was not written: the TA correction group column "
+            f"'{group_by}' has the same name as one of that table's columns."
+        )
+    return None
+
+
+def crm_repeatability_table(
+    df: pd.DataFrame,
+    crm_qc: pd.DataFrame,
+    ta_col: str,
+    group_by: Optional[str] = None,
+) -> pd.DataFrame:
+    """Repeatability of the CRM runs: one row per CRM batch, group and parameter (#105).
+
+    ``df`` and ``crm_qc`` are the first two frames ``apply_ta_crm_correction``
+    returns, and ``group_by`` the group column it used (its summary's
+    ``group_by``), so the groups are the TA correction's groups; without one,
+    the table groups by batch alone. This grouping is provisional until the
+    lab confirms it.
+
+    Only CRM-role rows count. ``n``, ``mean`` and ``sd`` (ddof=1, blank below
+    two runs) describe the measured TA, before correction, of the CRM runs
+    the correction uses: numeric TA and not an outlier. ``n_excluded``
+    counts the group's other detected CRM rows. ``mean_minus_certified`` is
+    mean minus certified TA, the opposite sign of ``ta_diff_umolkg``. TA is
+    the only parameter with a certified value in Stage QC.
+
+    Raises ``ValueError`` when ``crm_repeatability_skip_reason`` gives a
+    reason not to build the table.
+    """
+    reason = crm_repeatability_skip_reason(group_by)
+    if reason is not None:
+        raise ValueError(reason)
+    # GROUP_BY may be crm_batch_used itself; it is then a key only once.
+    keys = ["crm_batch_used", *([group_by] if group_by and group_by != "crm_batch_used" else [])]
+    columns = [*keys, *CRM_REPEATABILITY_COLUMNS[1:]]
+    detected = df.loc[row_roles.is_crm(df)]
+    if detected.empty:
+        return pd.DataFrame(columns=columns)
+
+    used = crm_qc.loc[
+        crm_qc["ta_diff_umolkg"].notna() & ~_bool_col(crm_qc, "ta_diff_umolkg_is_outlier")
+    ]
+    values = pd.to_numeric(used[resolve_col(crm_qc, ta_col)], errors="coerce")
+    stats = values.groupby([used[k] for k in keys], dropna=False).agg(["count", "mean", "std"])
+
+    groups = detected.groupby(keys, dropna=False, sort=True)
+    n_detected = groups.size()
+    certified = pd.to_numeric(groups["ta_certified_umolkg"].first(), errors="coerce")
+    stats = stats.reindex(n_detected.index)
+    n = stats["count"].fillna(0).astype(int)
+
+    table = n_detected.index.to_frame(index=False)
+    table["parameter"] = "TA"
+    table["unit"] = CRM_REFERENCE_METADATA["unit"]
+    table["n"] = n.to_numpy()
+    table["mean"] = stats["mean"].to_numpy()
+    table["sd"] = stats["std"].to_numpy()
+    table["certified_value"] = certified.to_numpy()
+    table["mean_minus_certified"] = table["mean"] - table["certified_value"]
+    table["n_excluded"] = (n_detected - n).to_numpy()
+    return table[columns]
 
 
 def rm_ta_diff_qc_figure(
@@ -1749,6 +1839,12 @@ def run(
         "STANDARD_TAG_PREFIX": prefixes["STANDARD"],
     }
     user_aliases = stage_config.schema_aliases
+    from .schema import DEFAULT_CONFIG as SCHEMA_DEFAULTS
+
+    sample_type_cols = [
+        *SCHEMA_DEFAULTS["canonical_candidates"]["sample_type"],
+        *(user_aliases or {}).get("sample_type", []),
+    ]
 
     result = StageResult(
         stage="qc",
@@ -1775,6 +1871,15 @@ def run(
         tag_param = cols["SAMPLE_TAG_COL"]
 
         df_out = df.copy()
+        # A row declared CRM/Standard in sample_type (or an alias of it) whose
+        # Tag gives another role stops the run before any correction (#17).
+        row_roles.check_declared_row_roles(
+            df_out,
+            prefixes,
+            tag_col=resolve_col(df_out, tag_param),
+            sample_type_cols=sample_type_cols,
+            where=f"sheet {str(sheet_name)!r}",
+        )
         # Decide each row's role once, from the Tag prefix (ADR-0006); every
         # later Stage reads the row_role column instead of re-deriving it.
         df_out[row_roles.ROW_ROLE_COL] = row_roles.assign_row_roles(
@@ -1802,6 +1907,13 @@ def run(
             )
             result.tables[f"{root}/qc/ta_crm_qc.csv"] = crm_qc
             result.tables[f"{root}/qc/ta_corrections.csv"] = ta_corr_table
+            skip_reason = crm_repeatability_skip_reason(ta_summary["group_by"])
+            if skip_reason is None:
+                result.tables[f"{root}/qc/crm_repeatability.csv"] = crm_repeatability_table(
+                    df_out, crm_qc, ta_col=cols["TA_COL"], group_by=ta_summary["group_by"]
+                )
+            else:
+                ta_summary["diagnostics"].append(skip_reason)
             result.reports[f"{root}/reports/ta_crm_report.md"] = ta_markdown_report(
                 xlsx_path=workbook,
                 sheet_name=str(sheet_name),
