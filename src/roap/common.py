@@ -28,7 +28,6 @@ from pathlib import Path
 from typing import Any, Optional
 
 import pandas as pd
-from pandas.io.parsers import TextParser
 from packaging.version import InvalidVersion, Version
 
 __all__ = [
@@ -408,49 +407,71 @@ def _coerce_sheet_selector(sheet: str | int) -> str | int:
     return sheet
 
 
-_MISSING_SENTINEL_TEXT = frozenset({"-999", "-999.0"})
-
-
 def _is_missing_sentinel(value: Any) -> bool:
     """True for a workbook cell holding the Frontiers 2021 missing sentinel.
 
-    The sentinel is the number -999 (integer or float) or the text "-999" /
-    "-999.0" with surrounding whitespace ignored. Nothing else matches:
-    -9999, -99 and text such as "-999.00" are values.
+    The sentinel is any cell numerically equal to -999: the number -999
+    (integer or float, never a bool), or ASCII text that parses to -999 once
+    surrounding whitespace is stripped ("-999", "-999.0", "-999.00", " -999 ").
+    Everything else is a value, including -9999, -99, "- 999" and "−999"
+    (Unicode minus).
     """
     if isinstance(value, bool):
         return False
     if isinstance(value, Real):
         return value == -999
     if isinstance(value, str):
-        return value.strip() in _MISSING_SENTINEL_TEXT
+        text = value.strip()
+        if not text.isascii() or "_" in text:
+            return False
+        try:
+            return float(text) == -999
+        except ValueError:
+            return False
     return False
+
+
+def _reinfer_dtype(column: pd.Series) -> pd.Series:
+    """The dtype pandas' Excel reader would give these values, empty cells as NaN.
+
+    The reader yields whole numbers as int, so a float column with no missing
+    value and only whole numbers becomes int64, as an int column with a missing
+    value becomes float64.
+    """
+    if column.dtype == object:
+        column = column.infer_objects()
+    if column.dtype.kind == "f" and len(column) and column.notna().all() and (column == column.round()).all():
+        column = column.astype("int64")
+    return column
 
 
 def _read_excel_sheet(excel: pd.ExcelFile, sheet_name: str | int) -> pd.DataFrame:
     """Read one sheet, with each missing-sentinel cell read as an empty cell.
 
-    pandas has already turned numeric-looking text into numbers by the time the
-    frame is returned, so text such as "-999.00" can arrive as -999.0. When the
-    typed read holds a candidate, the sheet is read again untyped, which keeps
-    each cell as written and an empty cell as "". Sentinel cells become "", and
-    the cells are parsed the way ``pd.read_excel`` parses them: trailing empty
-    rows dropped, then ``TextParser`` with ``skip_blank_lines=False``. Column
-    dtypes and row count are therefore what they would be with the cells empty.
+    Sentinel cells are masked to missing on the typed read. Trailing rows that
+    are all missing after masking and held a sentinel are dropped, as
+    ``pd.read_excel`` drops trailing empty rows. Only columns that held a
+    sentinel, or lost a missing cell with a dropped row, have their dtype
+    re-inferred, to what an empty cell would have given; other columns are
+    returned as read.
     """
     df = pd.read_excel(excel, sheet_name=sheet_name)
-    if not df.map(_is_missing_sentinel).to_numpy().any():
+    sentinel = df.map(_is_missing_sentinel).to_numpy(dtype=bool)
+    if not sentinel.any():
         return df
 
-    cells = pd.read_excel(excel, sheet_name=sheet_name, dtype=object, keep_default_na=False)
-    sentinel = cells.map(_is_missing_sentinel)
-    if not sentinel.to_numpy().any():
-        return df
-
-    rows = cells.mask(sentinel, "").to_numpy(dtype=object).tolist()
-    while rows and all(isinstance(v, str) and v == "" for v in rows[-1]):
-        rows.pop()
-    return TextParser([list(cells.columns), *rows], header=0, skip_blank_lines=False).read()
+    df = df.copy()
+    for j in sentinel.any(axis=0).nonzero()[0]:
+        df.isetitem(j, df.iloc[:, j].mask(sentinel[:, j]))
+    missing = df.isna().to_numpy(dtype=bool)
+    n_rows = len(df)
+    while n_rows and missing[n_rows - 1].all() and sentinel[n_rows - 1].any():
+        n_rows -= 1
+    touched = sentinel.any(axis=0) | missing[n_rows:].any(axis=0)
+    df = df.iloc[:n_rows]
+    for j in touched.nonzero()[0]:
+        df.isetitem(j, _reinfer_dtype(df.iloc[:, j]))
+    return df
 
 
 def read_excel_sheets(xlsx_path: Path, sheet: str | int) -> dict[str, pd.DataFrame]:

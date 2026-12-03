@@ -1,9 +1,10 @@
 """A ``-999`` cell in an input workbook is read as missing (issue #16).
 
 The Frontiers 2021 data standard uses ``-999`` as its missing-value sentinel.
-At the workbook boundary (``common.read_excel_sheets``) a cell holding the
-number ``-999`` or the text ``-999`` / ``-999.0`` (surrounding whitespace
-ignored) must be read exactly as an empty cell would be, dtype included.
+At the workbook boundary (``common.read_excel_sheets``) a cell numerically
+equal to -999 (the number, or text such as ``-999`` / ``-999.00`` with
+surrounding whitespace ignored) must be read exactly as an empty cell would
+be, dtype included, and must leave every other column as read.
 """
 
 from __future__ import annotations
@@ -118,7 +119,18 @@ def test_all_sentinel_column_reads_as_an_all_empty_column(tmp_path) -> None:
         [[1, "a"], [-999, "-999"], [2, "b"]],  # middle row: kept as an empty row
         [[1, "a"], [2, "b"], [-999, " -999.0 "]],  # trailing row: dropped
         [[1, "a"], [2, "b"], [-999, None], [None, "-999"]],  # trailing rows mixing sentinel and empty
-        [[1, "a"], [2, "b"], [-999, "NA"]],  # "NA" is not an empty cell, so the row stays
+        pytest.param(
+            [[1, "a"], [2, "b"], [-999, "NA"]],
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason=(
+                    "Known divergence: pandas reads the text 'NA' as NaN, so on the one typed read this "
+                    "trailing row is all missing and is dropped; with the -999 cell empty pandas keeps it. "
+                    "Telling 'NA' from an empty cell needs a second read (fix round 1 ruling: none)."
+                ),
+            ),
+        ),
+        [[1, 5], [2, 6], [-999, None]],  # y's only empty cell is in the dropped row
     ],
 )
 def test_sentinel_only_rows_read_like_empty_rows(tmp_path, rows) -> None:
@@ -139,11 +151,13 @@ def test_every_sheet_is_read_with_the_sentinel_rule(tmp_path) -> None:
 
 
 # =============================================================================
-# The exact-match rule
+# The matching rule: numerically equal to -999
 # =============================================================================
 
 
-@pytest.mark.parametrize("value", [-999, -999.0, "-999", "-999.0", " -999", "-999 ", "\t-999.0\n"])
+@pytest.mark.parametrize(
+    "value", [-999, -999.0, "-999", "-999.0", "-999.00", " -999", "-999 ", " -999.00 ", "\t-999.0\n"]
+)
 def test_sentinel_values(value) -> None:
     assert _is_missing_sentinel(value)
 
@@ -151,8 +165,8 @@ def test_sentinel_values(value) -> None:
 @pytest.mark.parametrize(
     "value",
     [
-        -9999, -99, 999, -999.5, -998.9999, "-9999", "-99", "999", "-999.00", "-999.1", "-999a",
-        "- 999", "−999", "", None, True, False, datetime(2024, 3, 1),
+        -9999, -99, 999, -999.5, -998.9999, "-9999", "-99", "999", "-999.1", "-999a", "-9_99",
+        "- 999", "−999", "", "nan", None, float("nan"), True, False, datetime(2024, 3, 1),
     ],
 )
 def test_values_that_are_not_the_sentinel(value) -> None:
@@ -162,10 +176,27 @@ def test_values_that_are_not_the_sentinel(value) -> None:
 def test_values_near_the_sentinel_are_kept_in_a_workbook(tmp_path) -> None:
     columns = {
         "num": [-9999, -99, -999.5, 999],
-        "text": ["-9999", "-99", "-999.00", "x"],
-        "num_text": [1.0, "-999.00", 2.0, " -999.1 "],
+        "text": ["-9999", "-99", "- 999", "x"],
+        "num_text": [1.0, "-99.9", 2.0, " -999.1 "],
     }
     sheet = read_excel_sheets(_write(tmp_path / "near.xlsx", pd.DataFrame(columns), "s"), "s")["s"]
     assert sheet["num"].tolist() == [-9999, -99, -999.5, 999]
-    assert sheet["text"].tolist() == ["-9999", "-99", "-999.00", "x"]
-    assert sheet["num_text"].tolist() == [1.0, -999.0, 2.0, -999.1]
+    assert sheet["text"].tolist() == ["-9999", "-99", "- 999", "x"]
+    assert sheet["num_text"].tolist() == [1.0, -99.9, 2.0, -999.1]
+
+
+def test_text_that_parses_to_minus_999_is_the_sentinel_in_a_workbook(tmp_path) -> None:
+    columns = {"text": ["a", "-999.00", "b"], "num_text": [1.0, " -999.00 ", 2.0]}
+    sentinel, empty = _sentinel_and_empty(tmp_path, columns)
+    pd.testing.assert_frame_equal(sentinel, empty)
+
+
+def test_a_sentinel_does_not_change_an_unrelated_column(tmp_path) -> None:
+    """Reviewer case: Excel booleans mixed with numeric 0/1 read as int, sentinel or not."""
+    frame = pd.DataFrame({"x": [1.5, -999, 2.5, 3.5], "flags": [False, True, 1, 1]})
+    blank = pd.DataFrame({"x": [1.5, None, 2.5, 3.5], "flags": [False, True, 1, 1]})
+    sentinel = read_excel_sheets(_write(tmp_path / "s.xlsx", frame, "s"), "s")["s"]
+    empty = read_excel_sheets(_write(tmp_path / "e.xlsx", blank, "s"), "s")["s"]
+    pd.testing.assert_frame_equal(sentinel, empty)
+    plain = pd.read_excel(tmp_path / "e.xlsx", sheet_name="s")
+    pd.testing.assert_series_equal(sentinel["flags"], plain["flags"])

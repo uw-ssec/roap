@@ -85,7 +85,8 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
 - A `-999` cell in an input workbook, the Frontiers 2021 missing-value sentinel,
   is now read as missing, exactly as an empty cell is, instead of as a measured
   value that failed range checks and fed the CRM and carbonate checks. This
-  covers the number `-999` and the text `-999` or `-999.0` in any column;
+  covers any cell numerically equal to -999 in any column: the number `-999` and
+  text such as `-999`, `-999.0` or `-999.00`, surrounding whitespace ignored.
   `-9999`, `-99` and other values are unchanged (#16)
 
 ## [2026.11.0] - 2026-11-04
