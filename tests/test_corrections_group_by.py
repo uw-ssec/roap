@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from roap import qc_ta_ph
-from roap.common import build_corrections_table, read_excel_sheets
+from roap.common import CORRECTIONS_TABLE_COLUMNS, build_corrections_table, read_excel_sheets
 from roap.stage_config import load_stage_config
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +53,14 @@ def test_ph_standard_correction_stops_on_a_reserved_group_column(name: str) -> N
     with pytest.raises(ValueError) as exc:
         _run_grouped_by(name, CRM_CORRECT_TA=False)
     _assert_reserved_message(str(exc.value), name)
+
+
+def test_reserved_names_are_the_grouped_table_columns() -> None:
+    df = pd.DataFrame(
+        {"g": ["a", "a", "b"], "diff": [1.0, 2.0, 3.0], "diff_is_outlier": [False, False, False]}
+    )
+    table = build_corrections_table(df, group_by="g", diff_col="diff", min_n=2)
+    assert table.columns.tolist() == ["g", *CORRECTIONS_TABLE_COLUMNS]
 
 
 def test_reserved_name_that_is_not_a_column_is_still_ignored() -> None:
