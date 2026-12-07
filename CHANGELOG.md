@@ -67,6 +67,22 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   the correction uses, and `n_excluded` for the detected CRM rows it leaves out.
   TA is the only parameter with a certified value in Stage QC. No existing
   table, correction or flag changes (#105)
+- `roap.validate.validate_workbook` checks a raw workbook and a config dir
+  before a run, without running a Stage or writing a file, and returns a
+  JSON-serialisable report; `format_report` gives its lines. An error is what
+  `roap run` would stop on: an unreadable workbook or sheet, `SHEET: all` on a
+  workbook with several sheets, an unusable Stage config, alias file or CRM
+  values file, a missing or ambiguous Stage QC column, no Sample row with every
+  Stage 2 replicate key, a user alias that disagrees with a raw synonym, an
+  unknown `CRM_BATCH`, a CRM row without numeric TA, or a `sample_type` that the
+  Tag prefix contradicts. A warning is a non-numeric or out-of-range value, a
+  missing schema-required column the run completes without, or a CRM Tag naming
+  a batch other than `CRM_BATCH`. Each issue gives the sheet, the Excel row
+  (header is row 1), the column and a stable check code. The rules are the
+  engine's own: `row_roles.declared_role_mismatches`,
+  `qc_ta_ph.certified_crm_ta`, `qc_ta_ph.qc_column_params` and
+  `qc_ta_ph.sample_type_columns` are factored out of the existing checks,
+  unchanged. `roap validate` does not use it yet (#19)
 
 ### Changed
 
@@ -153,6 +169,11 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   CRM/Standard Tag mismatch, as one line (`Stage 02 failed: <message>`) with
   exit code 2, as it does for Stages 1A to 4, instead of a traceback. Other
   exceptions still show a traceback (#129)
+- `tools/stamp_carbonate_provenance.py --in-place` no longer replaces a workbook
+  that has more than one sheet with the stamped sheet alone. It now stops before
+  writing anything, with no `.bak`, and says to run without `--in-place`, which
+  writes `<name>_provenance.xlsx` (the stamped sheet only) and leaves the source
+  untouched. `--in-place` on a one-sheet workbook is unchanged (#128)
 - Stage QC no longer crashes with `cannot insert n, already exists`, or silently
   drops the groups, when `GROUP_BY` names an existing column called like a
   column of the TA or pH-standard corrections table (`n`, `correction`, `sd`,
