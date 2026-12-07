@@ -36,7 +36,12 @@ __all__ = ["format_report", "validate_workbook"]
 
 # Stage 2 groups replicates by these keys, which it derives from a raw
 # canonical column (stage2.add_time_and_depth_keys); other keys are canonicals.
-_DERIVED_KEYS = {"depth_bin_m": "depth_m", "sample_day": "sample_date"}
+_DERIVED_KEYS = {
+    "depth_bin_m": "depth_m",
+    "depth_round_m": "depth_m",
+    "sample_day": "sample_date",
+    "sample_month": "sample_date",
+}
 
 
 def _attempt(call: Callable[[], Any], *, broad: bool = False) -> Tuple[Any, Optional[str]]:
@@ -138,6 +143,20 @@ def _check_workbook(xlsx: Path, cfg_dir: Optional[Path], sheet: Union[int, str],
     # Every later Stage's config, as run_pipeline loads it (stage_config.STAGES
     # and pipeline.STAGE_ORDER list the same Stages in the same order).
     configs = {stage: config(stage, _STAGES[sid][0]) for stage, sid in zip(STAGES[1:], STAGE_ORDER[1:])}
+    # stage2.replicate_harmonise iterates the keys: None crashes it, [] stops it.
+    stage2 = configs["stage2"]
+    keys = stage2.config.get("replicate_group_keys") if stage2 is not None else None
+    if stage2 is not None and not (isinstance(keys, list) and keys):
+        source = stage2.source or "Stage 2 defaults"
+        issues.append(
+            _issue(
+                "error",
+                "config_invalid",
+                f"{source}: replicate_group_keys must be a non-empty list of columns, got {keys!r}; "
+                "`roap run` stops at Stage 2.",
+            )
+        )
+        configs["stage2"] = None
 
     selection = _qc_sheet(qc, sheet)
     frames, err = _attempt(lambda: read_excel_sheets(xlsx, selection), broad=True)
@@ -297,6 +316,13 @@ def _check_canonicals(
         used = [k for k in requested if frame is not None and k in frame.columns]
         if err:
             add("error", "run_stops", err)
+        elif not used:
+            add(
+                "error",
+                "replicate_keys_incomplete",
+                f"None of the replicate group keys {requested} is a column; "
+                "`roap run` stops at Stage 2, which groups replicates by them.",
+            )
         elif not (_complete_key_mask(frame, used) & sample).any():
             add(
                 "error",

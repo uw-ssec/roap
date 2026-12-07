@@ -18,6 +18,7 @@ import pytest
 import yaml
 
 from roap import pipeline, qc_ta_ph, stage1a, stage1b, stage2, stage3, stage4
+from roap.row_roles import assign_row_roles
 from roap import schema, validate
 from roap.common import read_excel_sheets
 from roap.row_roles import DeclaredRoleMismatchError
@@ -592,3 +593,62 @@ def test_validator_bug_in_a_sheet_check_is_not_an_issue(monkeypatch) -> None:
     monkeypatch.setattr(validate, "_check_canonicals", bug)
     with pytest.raises(KeyError, match="validator bug"):
         validate_workbook(WORKBOOK)
+
+
+def _stage2_config(cfg: Path, keys) -> Path:
+    (cfg / "06_stage2.yaml").write_text(yaml.safe_dump({"replicate_group_keys": keys}))
+    return cfg
+
+
+def _harmonise(df: pd.DataFrame, keys) -> None:
+    """Stage 2's replicate grouping, the step that stops on unusable keys."""
+    defaults = load_stage_config("stage2").config
+    stage2.replicate_harmonise(
+        df.assign(row_role=assign_row_roles(df)),
+        requested_keys=keys,
+        mean_whitelist=defaults["replicate_mean_vars"],
+        consistency_cols=defaults["replicate_consistency_check_columns"],
+        sd_thresholds=defaults["replicate_sd_thresholds"],
+        conflict_class_map=defaults["replicate_conflict_field_classes"],
+    )
+
+
+@pytest.mark.parametrize(
+    "keys", [["cruise_id", "station_id", "sample_month"], ["cruise_id", "station_id", "depth_round_m"]]
+)
+def test_other_derived_replicate_keys_are_derived(tmp_path, keys) -> None:
+    report = validate_workbook(WORKBOOK, _stage2_config(_config_dir(tmp_path), keys))
+    assert report["n_errors"] == 0, report["issues"]
+    # The engine: Stage 2's own key derivation finds complete Sample rows on the same data.
+    df = stage2.add_time_and_depth_keys(read_excel_sheets(WORKBOOK, 0)["oa_data"], [])
+    sample = assign_row_roles(df) == "SAMPLE"
+    assert (stage2._complete_key_mask(df, keys) & sample).any()
+
+
+@pytest.mark.parametrize(("keys", "engine_error"), [(None, TypeError), ([], SystemExit)])
+def test_null_or_empty_replicate_keys_are_a_config_error(tmp_path, keys, engine_error) -> None:
+    report = validate_workbook(WORKBOOK, _stage2_config(_config_dir(tmp_path), keys))
+    [issue] = [i for i in report["issues"] if i["severity"] == "error"]
+    assert (issue["sheet"], issue["row"], issue["column"], issue["check"]) == (None, None, None, "config_invalid")
+    assert f"replicate_group_keys must be a non-empty list of columns, got {keys!r}" in issue["message"]
+    with pytest.raises(engine_error):
+        _harmonise(read_excel_sheets(WORKBOOK, 0)["oa_data"], keys)
+
+
+def test_replicate_keys_that_are_not_columns_are_an_error(tmp_path) -> None:
+    report = validate_workbook(WORKBOOK, _stage2_config(_config_dir(tmp_path), ["not_a_column"]))
+    assert _issues(report, "replicate_keys_incomplete") == [
+        {
+            "sheet": "oa_data",
+            "row": None,
+            "column": None,
+            "severity": "error",
+            "check": "replicate_keys_incomplete",
+            "message": (
+                "None of the replicate group keys ['not_a_column'] is a column; "
+                "`roap run` stops at Stage 2, which groups replicates by them."
+            ),
+        }
+    ]
+    with pytest.raises(SystemExit):
+        _harmonise(read_excel_sheets(WORKBOOK, 0)["oa_data"], ["not_a_column"])
