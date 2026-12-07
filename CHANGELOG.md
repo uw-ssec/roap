@@ -149,6 +149,13 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `-999.0` or `-999.00`, surrounding whitespace ignored. `-9999`, `-99` and
   other values are unchanged. Rows are never dropped, so a row made only of
   `-999` cells stays as a row with no values (#16)
+- Stage QC no longer crashes with `cannot insert n, already exists`, or silently
+  drops the groups, when `GROUP_BY` names an existing column called like a
+  column of the TA or pH-standard corrections table (`n`, `correction`, `sd`,
+  `group_has_min_n`, `overall_n`, `overall_correction`, `overall_sd`). It now
+  stops before any correction with a `ValueError` that names the `GROUP_BY`
+  value and those columns and asks for the column to be renamed. A `GROUP_BY`
+  that names no column is still ignored (#127)
 
 ## [2026.11.0] - 2026-11-04
 

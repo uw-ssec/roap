@@ -71,6 +71,7 @@ __all__ = [
     "build_flag_summary",
     "robust_outlier_flags",
     "build_corrections_table",
+    "CORRECTIONS_TABLE_COLUMNS",
 ]
 
 
@@ -1032,6 +1033,19 @@ def robust_outlier_flags(
     return (mad_rule | abs_rule).fillna(False)
 
 
+# Columns build_corrections_table writes next to a group column, which
+# therefore cannot have one of these names (#127).
+CORRECTIONS_TABLE_COLUMNS: list[str] = [
+    "n",
+    "correction",
+    "sd",
+    "group_has_min_n",
+    "overall_n",
+    "overall_correction",
+    "overall_sd",
+]
+
+
 def build_corrections_table(
     df_qc: pd.DataFrame,
     group_by: Optional[str],
@@ -1046,6 +1060,13 @@ def build_corrections_table(
         die(
             "Cannot build corrections table because required columns are missing: "
             + ", ".join(missing)
+        )
+
+    if group_by and group_by in df_qc.columns and group_by in CORRECTIONS_TABLE_COLUMNS:
+        raise ValueError(
+            f"GROUP_BY '{group_by}' has the same name as a column of the corrections "
+            f"table ({', '.join(CORRECTIONS_TABLE_COLUMNS)}); rename that column in "
+            "the input and set GROUP_BY to the new name."
         )
 
     work = df_qc.copy()
