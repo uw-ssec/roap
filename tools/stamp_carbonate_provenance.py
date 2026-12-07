@@ -35,6 +35,15 @@ Usage
 
 Writes a NEW file alongside the original (……_provenance.xlsx) by default so
 the source workbook is never mutated in place; pass --in-place to overwrite.
+
+Other sheets
+------------
+Only the stamped sheet (--sheet-index) is written. By default the new
+……_provenance.xlsx holds that one sheet and the source, with all its other
+sheets, is left untouched. --in-place refuses a workbook with more than one
+sheet, before writing anything, because replacing the file would keep only
+the stamped sheet; on a one-sheet workbook it overwrites the file after
+saving a .bak copy.
 """
 
 from __future__ import annotations
@@ -126,7 +135,11 @@ def main() -> None:
     ap.add_argument(
         "--in-place",
         action="store_true",
-        help="Overwrite the input file instead of writing *_provenance.xlsx",
+        help=(
+            "Overwrite the input file instead of writing *_provenance.xlsx. "
+            "Refused if the workbook has more than one sheet, since the other "
+            "sheets would be lost"
+        ),
     )
     ap.add_argument(
         "--sheet-index", type=int, default=0, help="0-based sheet index"
@@ -138,6 +151,18 @@ def main() -> None:
         raise SystemExit(f"File not found: {xlsx_in}")
 
     if args.in_place:
+        import pandas as pd
+
+        # Refuse before the backup: stamp() writes only one sheet.
+        with pd.ExcelFile(xlsx_in) as book:
+            n_sheets = len(book.sheet_names)
+        if n_sheets > 1:
+            alt = xlsx_in.stem + "_provenance" + xlsx_in.suffix
+            raise SystemExit(
+                f"{xlsx_in} has {n_sheets} sheets; --in-place would keep only "
+                f"the stamped one. Run without --in-place to write {alt} and "
+                f"leave the source untouched."
+            )
         xlsx_out = xlsx_in
         # Safety backup before mutating in place.
         backup = xlsx_in.with_suffix(xlsx_in.suffix + ".bak")

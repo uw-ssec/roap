@@ -5,6 +5,7 @@ when the script crashes on import. The script uses argparse, so ``--help`` must
 exit 0 and print its usage.
 """
 
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -103,3 +104,108 @@ def test_stamp_adds_provenance_columns(tmp_path: Path) -> None:
 
     # Pre-existing chemistry survives the read/write round-trip.
     assert stamped["ta"].tolist() == [2200.0, 2250.0, 2300.0]
+
+
+# --- issue #128: --in-place on a multi-sheet workbook ------------------------
+
+STAMPED_COLS = [
+    "carbonate_solver",
+    "carbon_input_pair_used",
+    "carbonate_constants",
+    "carbonate_ph_scale",
+    "carbonate_output_temperature",
+]
+
+
+def _samples() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "sample_tag": ["S001", "RM213_1"],
+            "sample_type": ["sample", "crm"],
+            "ta": [2200.0, 2300.0],
+        }
+    )
+
+
+def _two_sheet_book(path: Path) -> Path:
+    with pd.ExcelWriter(path) as writer:
+        _samples().to_excel(writer, sheet_name="oa_data", index=False)
+        pd.DataFrame({"note": ["keep me"]}).to_excel(writer, sheet_name="notes", index=False)
+    return path
+
+
+def _run(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        timeout=120,
+    )
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_in_place_refuses_multi_sheet_workbook(tmp_path: Path) -> None:
+    """--in-place would drop the other sheets, so it stops before writing."""
+    src = _two_sheet_book(tmp_path / "book.xlsx")
+    before = _sha256(src)
+
+    result = _run(str(src), "--in-place")
+
+    assert result.returncode != 0
+    output = result.stdout + result.stderr
+    assert "has 2 sheets" in output
+    assert "--in-place would keep only the stamped one" in output
+    assert "without --in-place to write book_provenance.xlsx" in output
+    assert "leave the source untouched" in output
+    assert _sha256(src) == before
+    assert not (tmp_path / "book.xlsx.bak").exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["book.xlsx"]
+
+
+def test_default_mode_stamps_multi_sheet_workbook(tmp_path: Path) -> None:
+    """Without --in-place a multi-sheet source is left alone; one sheet is written."""
+    src = _two_sheet_book(tmp_path / "book.xlsx")
+    before = _sha256(src)
+
+    result = _run(str(src))
+
+    assert result.returncode == 0, f"stamp failed:\n{result.stdout}\n{result.stderr}"
+    assert _sha256(src) == before
+    stamped = pd.read_excel(tmp_path / "book_provenance.xlsx", sheet_name=None)
+    assert len(stamped) == 1
+    df = next(iter(stamped.values()))
+    assert set(STAMPED_COLS) <= set(df.columns)
+    assert df["carbonate_solver"].iloc[0] == "CO2Sys_v25b06"
+    assert pd.isna(df["carbonate_solver"].iloc[1])
+    assert df["ta"].tolist() == [2200.0, 2300.0]
+
+
+def test_in_place_still_works_on_single_sheet_workbook(tmp_path: Path) -> None:
+    """One sheet has nothing to lose: stamp in place and keep the .bak."""
+    src = tmp_path / "book.xlsx"
+    _samples().to_excel(src, index=False)
+    original = src.read_bytes()
+
+    result = _run(str(src), "--in-place")
+
+    assert result.returncode == 0, f"stamp failed:\n{result.stdout}\n{result.stderr}"
+    backup = tmp_path / "book.xlsx.bak"
+    assert backup.read_bytes() == original
+    assert f"Backup written: {backup}" in result.stdout
+    df = pd.read_excel(src)
+    assert set(STAMPED_COLS) <= set(df.columns)
+    assert df["carbonate_ph_scale"].iloc[0] == "total"
+    assert df["ta"].tolist() == [2200.0, 2300.0]
+    assert not (tmp_path / "book_provenance.xlsx").exists()
+
+
+def test_help_says_what_happens_to_other_sheets() -> None:
+    result = _run("--help")
+    assert result.returncode == 0
+    help_text = " ".join(result.stdout.split())
+    assert "refuses a workbook with more than one sheet" in help_text
+    assert "other sheets" in help_text

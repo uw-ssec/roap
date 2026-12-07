@@ -50,8 +50,10 @@ __all__ = [
     "QC_RUN_DEFAULTS",
     "anchor_manifest_paths",
     "resolve_qc_column",
+    "qc_column_params",
     "qc_run_parameters",
     "run",
+    "sample_type_columns",
     # Reference data
     "CRM_CERTIFIED_TA",
     "CRM_REFERENCE_METADATA",
@@ -65,6 +67,7 @@ __all__ = [
     # TA CRM
     "apply_ta_sop_auto_rule",
     "apply_ta_crm_correction",
+    "certified_crm_ta",
     "CRM_REPEATABILITY_COLUMNS",
     "crm_repeatability_skip_reason",
     "crm_repeatability_table",
@@ -480,6 +483,35 @@ def apply_ta_sop_auto_rule(
     return status, corr_applied
 
 
+def certified_crm_ta(
+    crm_batch: str,
+    crm_ta_override: Optional[float],
+    crm_values: Optional[Dict[str, float]] = None,
+) -> Tuple[float, str]:
+    """The certified CRM TA and the batch label ``apply_ta_crm_correction`` uses.
+
+    ``crm_ta_override`` wins, labelled "override". Otherwise ``crm_batch``
+    is looked up in ``crm_values`` (None or empty uses ``CRM_CERTIFIED_TA``);
+    an unknown batch stops with ``die``.
+    """
+    certified_values = dict(crm_values) if crm_values else dict(CRM_CERTIFIED_TA)
+    if crm_ta_override is not None:
+        return float(crm_ta_override), "override"
+    if crm_batch not in certified_values:
+        die(
+            f"Unknown CRM batch '{crm_batch}'. "
+            f"Known batches: {sorted(certified_values.keys())}. "
+            "Certified values must be transcribed from the per-batch "
+            "Dickson certificate (see configs/crm_certified_values.yaml, "
+            "sourced from the NOAA OCADS table). If your batch is not "
+            "listed, add it there with its certified value, or pass "
+            "crm_ta_override with the exact value from your certificate. "
+            "The pipeline refuses to guess a certified value because a "
+            "wrong value biases every corrected TA measurement."
+        )
+    return float(certified_values[crm_batch]), str(crm_batch)
+
+
 def apply_ta_crm_correction(
     df: pd.DataFrame,
     ta_col: str,
@@ -515,7 +547,6 @@ def apply_ta_crm_correction(
     instead of silently substituting a fabricated default.
     """
     require_ta_value_for_crm = bool(require_ta_value_for_crm)
-    certified_values = dict(crm_values) if crm_values else dict(CRM_CERTIFIED_TA)
 
     ta_col = resolve_col(df, ta_col)
     sample_tag_col = resolve_col(df, sample_tag_col)
@@ -524,24 +555,7 @@ def apply_ta_crm_correction(
     if group_by and group_by in df.columns:
         group_by_res = resolve_col(df, group_by)
 
-    if crm_ta_override is not None:
-        ta_cert = float(crm_ta_override)
-        batch_used = "override"
-    else:
-        if crm_batch not in certified_values:
-            die(
-                f"Unknown CRM batch '{crm_batch}'. "
-                f"Known batches: {sorted(certified_values.keys())}. "
-                "Certified values must be transcribed from the per-batch "
-                "Dickson certificate (see configs/crm_certified_values.yaml, "
-                "sourced from the NOAA OCADS table). If your batch is not "
-                "listed, add it there with its certified value, or pass "
-                "crm_ta_override with the exact value from your certificate. "
-                "The pipeline refuses to guess a certified value because a "
-                "wrong value biases every corrected TA measurement."
-            )
-        ta_cert = float(certified_values[crm_batch])
-        batch_used = str(crm_batch)
+    ta_cert, batch_used = certified_crm_ta(crm_batch, crm_ta_override, crm_values)
 
     out = df.copy()
     out[ta_col] = pd.to_numeric(out[ta_col], errors="coerce")
@@ -1797,6 +1811,26 @@ def resolve_qc_column(
     )
 
 
+def qc_column_params(p: Mapping[str, Any]) -> List[str]:
+    """The column parameters Stage QC resolves on each sheet, given run parameters ``p``."""
+    used = ["SAMPLE_TAG_COL"]
+    if p["CRM_CORRECT_TA"]:
+        used.append("TA_COL")
+    if p["PHSTD_QC"]:
+        used += ["PH_COL", "PH_TEMP_COL"]
+    return used
+
+
+def sample_type_columns(user_aliases: Optional[Mapping[str, List[str]]] = None) -> List[str]:
+    """The ``sample_type`` columns Stage QC checks declared Row roles in."""
+    from .schema import DEFAULT_CONFIG as SCHEMA_DEFAULTS
+
+    return [
+        *SCHEMA_DEFAULTS["canonical_candidates"]["sample_type"],
+        *(user_aliases or {}).get("sample_type", []),
+    ]
+
+
 def _max_abs(value: Any) -> Optional[float]:
     return None if is_none_like(value) or float(value) == 0 else float(value)
 
@@ -1839,12 +1873,7 @@ def run(
         "STANDARD_TAG_PREFIX": prefixes["STANDARD"],
     }
     user_aliases = stage_config.schema_aliases
-    from .schema import DEFAULT_CONFIG as SCHEMA_DEFAULTS
-
-    sample_type_cols = [
-        *SCHEMA_DEFAULTS["canonical_candidates"]["sample_type"],
-        *(user_aliases or {}).get("sample_type", []),
-    ]
+    sample_type_cols = sample_type_columns(user_aliases)
 
     result = StageResult(
         stage="qc",
@@ -1861,12 +1890,7 @@ def run(
         root = f"sheet_{safe_sheet}"
         # Each sheet may use different headers, so the columns are resolved
         # per sheet and recorded in the manifest.
-        used = ["SAMPLE_TAG_COL"]
-        if p["CRM_CORRECT_TA"]:
-            used.append("TA_COL")
-        if p["PHSTD_QC"]:
-            used += ["PH_COL", "PH_TEMP_COL"]
-        cols = {param: resolve_qc_column(df, param, p[param], user_aliases) for param in used}
+        cols = {param: resolve_qc_column(df, param, p[param], user_aliases) for param in qc_column_params(p)}
         resolved_columns[str(sheet_name)] = cols
         tag_param = cols["SAMPLE_TAG_COL"]
 

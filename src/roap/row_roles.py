@@ -10,7 +10,7 @@ run where ``sample_type`` declares a CRM or Standard the Tag does not give.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Mapping, Optional, Sequence
+from typing import Any, Mapping, NamedTuple, Optional, Sequence
 
 import pandas as pd
 
@@ -20,10 +20,12 @@ __all__ = [
     "DEFAULT_PREFIXES",
     "MAX_LISTED_MISMATCHES",
     "ROW_ROLE_COL",
+    "DeclaredRoleMismatch",
     "DeclaredRoleMismatchError",
     "RowRole",
     "assign_row_roles",
     "check_declared_row_roles",
+    "declared_role_mismatches",
     "is_crm",
     "is_sample",
     "is_standard",
@@ -115,6 +117,46 @@ _DECLARED_ROLES = {"crm": RowRole.CRM, "std": RowRole.STANDARD}
 MAX_LISTED_MISMATCHES = 10
 
 
+class DeclaredRoleMismatch(NamedTuple):
+    """One row whose ``sample_type`` declares a role its Tag prefix does not give."""
+
+    pos: int  # row position in the frame, counted from 0
+    column: str  # the sample_type column that declares the role
+    tag: Any
+    value: Any  # the declaring cell as read
+    declared: RowRole
+    tag_role: str
+
+
+def declared_role_mismatches(
+    df: pd.DataFrame,
+    prefixes: Optional[Mapping[str, str]] = None,
+    tag_col: str = "sample_tag",
+    sample_type_cols: Sequence[str] = ("sample_type",),
+) -> list[DeclaredRoleMismatch]:
+    """The rows ``check_declared_row_roles`` stops on, in row order per column.
+
+    A row is listed once, for the first present column of
+    ``sample_type_cols`` that declares a role its Tag prefix does not give.
+    """
+    resolved = parse_prefixes(prefixes)
+    roles = assign_row_roles(df, resolved, tag_col=tag_col).reset_index(drop=True)
+    tags = df[tag_col].reset_index(drop=True)
+
+    mismatches: list[DeclaredRoleMismatch] = []
+    seen: set[int] = set()
+    for col in existing_columns(df, sample_type_cols):
+        declared = safe_str_series(df[col]).str.lower().map(_DECLARED_ROLES).reset_index(drop=True)
+        for pos in declared.index[declared.notna()]:
+            if pos in seen or roles[pos] == declared[pos].value:
+                continue
+            seen.add(pos)
+            mismatches.append(
+                DeclaredRoleMismatch(pos, col, tags[pos], df[col].iloc[pos], declared[pos], roles[pos])
+            )
+    return mismatches
+
+
 def check_declared_row_roles(
     df: pd.DataFrame,
     prefixes: Optional[Mapping[str, str]] = None,
@@ -134,21 +176,11 @@ def check_declared_row_roles(
     sheet name.
     """
     resolved = parse_prefixes(prefixes)
-    roles = assign_row_roles(df, resolved, tag_col=tag_col).reset_index(drop=True)
-    tags = df[tag_col].reset_index(drop=True)
-
-    mismatches: list[str] = []
-    seen: set[int] = set()
-    for col in existing_columns(df, sample_type_cols):
-        declared = safe_str_series(df[col]).str.lower().map(_DECLARED_ROLES).reset_index(drop=True)
-        for pos in declared.index[declared.notna()]:
-            if pos in seen or roles[pos] == declared[pos].value:
-                continue
-            seen.add(pos)
-            mismatches.append(
-                f"  row {pos}: Tag {tags[pos]!r}, {col} {df[col].iloc[pos]!r} "
-                f"({declared[pos].value}), Tag prefix gives {roles[pos]}"
-            )
+    mismatches = [
+        f"  row {m.pos}: Tag {m.tag!r}, {m.column} {m.value!r} "
+        f"({m.declared.value}), Tag prefix gives {m.tag_role}"
+        for m in declared_role_mismatches(df, resolved, tag_col, sample_type_cols)
+    ]
     if not mismatches:
         return
 

@@ -67,6 +67,22 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   the correction uses, and `n_excluded` for the detected CRM rows it leaves out.
   TA is the only parameter with a certified value in Stage QC. No existing
   table, correction or flag changes (#105)
+- `roap.validate.validate_workbook` checks a raw workbook and a config dir
+  before a run, without running a Stage or writing a file, and returns a
+  JSON-serialisable report; `format_report` gives its lines. An error is what
+  `roap run` would stop on: an unreadable workbook or sheet, `SHEET: all` on a
+  workbook with several sheets, an unusable Stage config, alias file or CRM
+  values file, a missing or ambiguous Stage QC column, no Sample row with every
+  Stage 2 replicate key, a user alias that disagrees with a raw synonym, an
+  unknown `CRM_BATCH`, a CRM row without numeric TA, or a `sample_type` that the
+  Tag prefix contradicts. A warning is a non-numeric or out-of-range value, a
+  missing schema-required column the run completes without, or a CRM Tag naming
+  a batch other than `CRM_BATCH`. Each issue gives the sheet, the Excel row
+  (header is row 1), the column and a stable check code. The rules are the
+  engine's own: `row_roles.declared_role_mismatches`,
+  `qc_ta_ph.certified_crm_ta`, `qc_ta_ph.qc_column_params` and
+  `qc_ta_ph.sample_type_columns` are factored out of the existing checks,
+  unchanged. `roap validate` does not use it yet (#19)
 - `docs/manual-regression.md` describes the pre-release check on the unpublished
   April 2026 dataset (ADR-0008: 22 PASS, 16 REVIEW, 0 FAIL), which never runs in
   CI. `pixi run manual-regression WORKBOOK` (`tools/manual_regression.py`) runs
@@ -157,6 +173,15 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `-999.0` or `-999.00`, surrounding whitespace ignored. `-9999`, `-99` and
   other values are unchanged. Rows are never dropped, so a row made only of
   `-999` cells stays as a row with no values (#16)
+- `roap run` now shows a Stage QC error, such as an invalid parameter or a
+  CRM/Standard Tag mismatch, as one line (`Stage 02 failed: <message>`) with
+  exit code 2, as it does for Stages 1A to 4, instead of a traceback. Other
+  exceptions still show a traceback (#129)
+- `tools/stamp_carbonate_provenance.py --in-place` no longer replaces a workbook
+  that has more than one sheet with the stamped sheet alone. It now stops before
+  writing anything, with no `.bak`, and says to run without `--in-place`, which
+  writes `<name>_provenance.xlsx` (the stamped sheet only) and leaves the source
+  untouched. `--in-place` on a one-sheet workbook is unchanged (#128)
 
 ## [2026.11.0] - 2026-11-04
 

@@ -252,7 +252,10 @@ def run_pipeline(
 
         if stage == "02":
             cfg = qc_cfg
-            result = _run_qc(input_xlsx, qc_sheet, out_dir, cfg, cfg_dir)
+            try:
+                result = _run_qc(input_xlsx, qc_sheet, out_dir, cfg, cfg_dir)
+            except ValueError as exc:
+                raise SystemExit(f"Stage {stage} failed: {exc}") from exc
             for warning in cfg.warnings:
                 log(f"WARNING: {warning}")
             write_stage_result(result, out_dir, parquet=False)
