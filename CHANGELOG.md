@@ -149,6 +149,10 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `-999.0` or `-999.00`, surrounding whitespace ignored. `-9999`, `-99` and
   other values are unchanged. Rows are never dropped, so a row made only of
   `-999` cells stays as a row with no values (#16)
+- `roap run` now shows a Stage QC error, such as an invalid parameter or a
+  CRM/Standard Tag mismatch, as one line (`Stage 02 failed: <message>`) with
+  exit code 2, as it does for Stages 1A to 4, instead of a traceback. Other
+  exceptions still show a traceback (#129)
 
 ## [2026.11.0] - 2026-11-04
 
