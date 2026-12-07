@@ -169,6 +169,11 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   CRM/Standard Tag mismatch, as one line (`Stage 02 failed: <message>`) with
   exit code 2, as it does for Stages 1A to 4, instead of a traceback. Other
   exceptions still show a traceback (#129)
+- `tools/stamp_carbonate_provenance.py --in-place` no longer replaces a workbook
+  that has more than one sheet with the stamped sheet alone. It now stops before
+  writing anything, with no `.bak`, and says to run without `--in-place`, which
+  writes `<name>_provenance.xlsx` (the stamped sheet only) and leaves the source
+  untouched. `--in-place` on a one-sheet workbook is unchanged (#128)
 
 ## [2026.11.0] - 2026-11-04
 
