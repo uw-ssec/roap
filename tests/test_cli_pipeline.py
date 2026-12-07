@@ -153,3 +153,59 @@ def test_late_resume_ignores_invalid_qc_config(tmp_path: Path) -> None:
 
     with pytest.raises(SystemExit, match="(?i)requires pipeline version"):
         run_pipeline(EXAMPLE_XLSX, out_root, cfg_dir, start_from="04", runs_dir=out_root / "runs" / "s04", **quiet)
+
+
+def _roap_run(workbook: Path, out_root: Path, cfg_dir: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["roap", "run", str(workbook), str(out_root), "--config-dir", str(cfg_dir)],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        timeout=300,
+    )
+
+
+def _qc_config_dir(tmp_path: Path, qc_yaml: str) -> Path:
+    import shutil
+
+    cfg_dir = tmp_path / "configs"
+    cfg_dir.mkdir()
+    shutil.copy(REPO_ROOT / "configs" / "crm_certified_values.yaml", cfg_dir)
+    (cfg_dir / "02_ta_ph_qc.yaml").write_text(qc_yaml, encoding="utf-8")
+    return cfg_dir
+
+
+def test_roap_run_shows_qc_parameter_error_as_one_line(tmp_path: Path) -> None:
+    """A Stage QC parameter error ends ``roap run`` with one line, no traceback (#129)."""
+    cfg_dir = _qc_config_dir(tmp_path, "parameters:\n  MIN_CRM_N: 0\n")
+    result = _roap_run(EXAMPLE_XLSX, tmp_path / "out", cfg_dir)
+    assert result.returncode == 2
+    assert result.stderr == "Error: Stage 02 failed: MIN_CRM_N must be >= 1, got 0\n"
+    assert "Traceback" not in result.stdout + result.stderr
+
+
+def test_roap_run_shows_qc_tag_mismatch_as_one_line(tmp_path: Path) -> None:
+    """A declared CRM whose Tag gives a Sample ends ``roap run`` with one line (#129)."""
+    df = pd.read_excel(EXAMPLE_XLSX, sheet_name=0)
+    df.loc[df["sample_tag"].astype(str).str.startswith("RM").idxmax(), "sample_tag"] = "Batch213_1"
+    workbook = tmp_path / "mismatch.xlsx"
+    df.to_excel(workbook, sheet_name="oa_data", index=False)
+
+    cfg_dir = _qc_config_dir(tmp_path, "parameters: {}\n")
+    result = _roap_run(workbook, tmp_path / "out", cfg_dir)
+    assert result.returncode == 2
+    assert result.stderr.startswith("Error: Stage 02 failed: sheet 'oa_data': 1 row ")
+    assert "Tag 'Batch213_1'" in result.stderr
+    assert "Traceback" not in result.stdout + result.stderr
+
+
+def test_unexpected_qc_error_is_not_swallowed(tmp_path: Path, monkeypatch) -> None:
+    """Only a ValueError becomes a one-line Stage error; anything else still raises (#129)."""
+    from roap import qc_ta_ph
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(qc_ta_ph, "run", _boom)
+    with pytest.raises(RuntimeError, match="unexpected"):
+        run_pipeline(EXAMPLE_XLSX, tmp_path / "out", runs_dir=tmp_path / "runs", log=lambda _: None)
