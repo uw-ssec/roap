@@ -149,6 +149,11 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `-999.0` or `-999.00`, surrounding whitespace ignored. `-9999`, `-99` and
   other values are unchanged. Rows are never dropped, so a row made only of
   `-999` cells stays as a row with no values (#16)
+- `tools/stamp_carbonate_provenance.py --in-place` no longer replaces a workbook
+  that has more than one sheet with the stamped sheet alone. It now stops before
+  writing anything, with no `.bak`, and says to run without `--in-place`, which
+  writes `<name>_provenance.xlsx` (the stamped sheet only) and leaves the source
+  untouched. `--in-place` on a one-sheet workbook is unchanged (#128)
 
 ## [2026.11.0] - 2026-11-04
 
