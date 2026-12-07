@@ -1,5 +1,6 @@
 """Tests for roap CLI (typer-based entry point)."""
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -170,4 +171,7 @@ def test_roap_validate_sheet_reaches_engine(tmp_path) -> None:
 def test_roap_validate_gui_is_rejected() -> None:
     result = _validate(WORKBOOK, "--gui")
     assert result.returncode == 2
-    assert "No such option: --gui" in result.stderr
+    # Rich styles the usage error when it believes it has a terminal, for
+    # example under GITHUB_ACTIONS or FORCE_COLOR, even with stderr piped.
+    stderr = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", result.stderr)
+    assert "No such option: --gui" in stderr
