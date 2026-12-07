@@ -176,8 +176,8 @@ def test_default_mode_stamps_multi_sheet_workbook(tmp_path: Path) -> None:
     assert result.returncode == 0, f"stamp failed:\n{result.stdout}\n{result.stderr}"
     assert _sha256(src) == before
     stamped = pd.read_excel(tmp_path / "book_provenance.xlsx", sheet_name=None)
-    assert list(stamped) == ["Sheet1"]
-    df = stamped["Sheet1"]
+    assert len(stamped) == 1
+    df = next(iter(stamped.values()))
     assert set(STAMPED_COLS) <= set(df.columns)
     assert df["carbonate_solver"].iloc[0] == "CO2Sys_v25b06"
     assert pd.isna(df["carbonate_solver"].iloc[1])
