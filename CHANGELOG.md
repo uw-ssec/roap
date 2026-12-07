@@ -82,7 +82,7 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   engine's own: `row_roles.declared_role_mismatches`,
   `qc_ta_ph.certified_crm_ta`, `qc_ta_ph.qc_column_params` and
   `qc_ta_ph.sample_type_columns` are factored out of the existing checks,
-  unchanged. `roap validate` does not use it yet (#19)
+  unchanged. `roap validate` calls it (#19)
 
 ### Changed
 
@@ -109,6 +109,14 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `tools/stamp_carbonate_provenance.py`, or set `carbonate_calc.enabled` so
   Stage 4 calculates and stamps them. The example workbook now carries the three
   columns with synthetic labels, so its verdicts are unchanged (#16)
+- **Breaking:** `roap validate INPUT_XLSX [--config-dir DIR] [--sheet N]` now
+  checks the workbook with `validate_workbook` and prints `format_report`'s
+  lines, or the report as JSON with `--json`. It exits 1 when there is an error
+  (something `roap run` would stop on, including a missing workbook or config
+  dir) and 0 otherwise; warnings do not change the exit code. It used to print a
+  `[STUB]` line and `{"status": "stub", ...}` and exit 0 on any readable
+  workbook. `--sheet` is new and, as in `roap run`, a QC config's `SHEET` wins
+  over it. The no-op `--gui` option is removed and is now a usage error (#19)
 
 ### Deprecated
 

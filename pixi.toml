@@ -49,7 +49,7 @@ roap = { path = ".", editable = true }
 pipeline = { cmd = "./run_pipeline.sh", description = "Run the full OA pipeline on example data" }
 test = { cmd = "pytest -q", description = "Run the test suite" }
 pre-commit-all = { cmd = "pre-commit run --all-files", description = "Run all pre-commit checks" }
-validate = { cmd = "roap validate", description = "Read the input Excel workbook (validation not yet implemented, see #19)" }
+validate = { cmd = "roap validate", description = "Check an input Excel workbook before a run; exits 1 on an error `roap run` would stop on" }
 verify-bundle = { cmd = "roap verify-bundle", description = "Verify run bundle integrity" }
 
 # GitHub CLI feature for interacting with GitHub from the command line
