@@ -134,3 +134,17 @@ def test_config_dir_is_relative_inside_the_repository(tmp_path: Path) -> None:
     assert mr.summary_config_dir(REPO_ROOT / "configs") == "configs"
     assert mr.summary_config_dir(REPO_ROOT / "tests" / "golden") == "tests/golden"
     assert mr.summary_config_dir(tmp_path) == tmp_path.as_posix()
+
+
+def test_pipeline_stop_is_a_clean_error(tmp_path: Path) -> None:
+    """run_pipeline checks the config dir before any Stage runs."""
+    out = tmp_path / "out"
+    result = _run(
+        str(EXAMPLE), "--config-dir", str(tmp_path / "no_configs"), "--output-root", str(out)
+    )
+
+    assert result.returncode == 2
+    assert "Pipeline stopped:" in result.stderr
+    assert "Config directory not found" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not (out / "manual_regression_summary.json").exists()
