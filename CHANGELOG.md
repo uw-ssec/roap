@@ -83,6 +83,14 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `qc_ta_ph.certified_crm_ta`, `qc_ta_ph.qc_column_params` and
   `qc_ta_ph.sample_type_columns` are factored out of the existing checks,
   unchanged. `roap validate` does not use it yet (#19)
+- Alka (`python -m roap.alka.app`) has a **Validate only** button next to **Run
+  pipeline**. It needs only an input workbook (no output folder, no bash),
+  checks it with `validate_workbook` against the sheet and config dir a run
+  would use, writes nothing, and shows the `format_report` lines in the log:
+  `VALID:` or `INVALID:`, then each issue with its sheet, Excel row and column.
+  Run and Validate only are disabled while either is in progress.
+  `config_writer.run_config_dir` is the one rule for which config dir a run
+  uses, factored out of `write_stage_configs` unchanged (#19)
 
 ### Changed
 

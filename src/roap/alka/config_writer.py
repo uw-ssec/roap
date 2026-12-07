@@ -131,12 +131,20 @@ def write_stage_configs(
     else:
         notes.append("Carbonate calculation off (using pipeline defaults).")
 
-    # Decide whether a config dir needs to be passed at all: pass it if the
-    # folder exists and contains any per-stage config the pipeline should read.
-    has_configs = config_dir.exists() and any(config_dir.glob("*.yaml")) or \
-        (config_dir.exists() and any(config_dir.glob("*.yml")))
     return ConfigResult(
-        config_dir=config_dir if has_configs else None,
+        config_dir=run_config_dir(project_root, config_dir_name),
         written=written,
         notes=notes,
     )
+
+
+def run_config_dir(project_root: Path, config_dir_name: str = "configs") -> Optional[Path]:
+    """The config dir a run passes to --config-dir, or None for the defaults.
+
+    Pass it if the folder exists and contains any per-stage config the
+    pipeline should read. Reads only; writes nothing.
+    """
+    config_dir = project_root / config_dir_name
+    has_configs = config_dir.exists() and any(config_dir.glob("*.yaml")) or \
+        (config_dir.exists() and any(config_dir.glob("*.yml")))
+    return config_dir if has_configs else None
