@@ -26,8 +26,9 @@ their own machine.
   `carbonate_output_temperature`. `tools/stamp_carbonate_provenance.py` writes
   all five. Run it in its default mode, which writes a new
   `<name>_provenance.xlsx` next to the workbook and leaves the original
-  untouched. Do not use `--in-place`: it replaces a workbook that has several
-  sheets with a single sheet (#128).
+  untouched. Do not use `--in-place`: it refuses a workbook with more than one
+  sheet, before writing anything, so the default mode is the only one that works
+  on a workbook with several sheets (#135).
 
 ## Steps
 

@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         result = run_pipeline(workbook, out_root, config_dir)
-    except (SystemExit, ValueError) as exc:
+    except SystemExit as exc:
         print(f"Pipeline stopped: {exc}", file=sys.stderr)
         return 2
     if result["final"] is None:
