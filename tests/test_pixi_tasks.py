@@ -29,3 +29,9 @@ def test_pixi_run_verify_bundle_task():
 def test_pixi_run_pre_commit_all_task():
     result = subprocess.run(["pixi", "run", "pre-commit-all", "--help"], capture_output=True, text=True)
     assert result.returncode == 0
+
+
+def test_pixi_run_manual_regression_task():
+    result = subprocess.run(["pixi", "run", "manual-regression", "--help"], capture_output=True, text=True)
+    assert result.returncode == 0
+    assert "usage" in result.stdout.lower()

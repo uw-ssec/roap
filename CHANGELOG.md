@@ -67,6 +67,14 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   the correction uses, and `n_excluded` for the detected CRM rows it leaves out.
   TA is the only parameter with a certified value in Stage QC. No existing
   table, correction or flag changes (#105)
+- `docs/manual-regression.md` describes the pre-release check on the unpublished
+  April 2026 dataset (ADR-0008: 22 PASS, 16 REVIEW, 0 FAIL), which never runs in
+  CI. `pixi run manual-regression WORKBOOK` (`tools/manual_regression.py`) runs
+  the pipeline in process, compares Stage 4's PASS, REVIEW and FAIL counts with
+  the expected ones (`--expect`), tallies the reason codes on REVIEW and FAIL
+  rows, and writes `manual_regression_summary.json` with no sample identifiers
+  or measured values. It exits 0 on a match, 1 on a difference and 2 when the
+  run cannot finish (#20)
 
 ### Changed
 
