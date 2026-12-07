@@ -7,6 +7,8 @@ workbook instead. Its Stage 4 verdicts with the shipped configs are
 """
 
 import hashlib
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -19,6 +21,10 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "manual_regression.py"
 EXAMPLE = REPO_ROOT / "examples" / "example_data.xlsx"
+
+_spec = importlib.util.spec_from_file_location("manual_regression", SCRIPT)
+mr = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mr)
 
 
 def _run(*args: str) -> subprocess.CompletedProcess:
@@ -70,7 +76,7 @@ def test_summary_holds_counts_and_no_sample_data(matching) -> None:
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=REPO_ROOT
     ).stdout.strip()
     assert summary["git_commit"] == head
-    assert summary["config_dir"] == str(REPO_ROOT / "configs")
+    assert summary["config_dir"] == "configs"
 
     tags = pd.read_excel(EXAMPLE)["sample_tag"].dropna().astype(str)
     leaked = [tag for tag in tags if tag in text]
@@ -100,3 +106,31 @@ def test_missing_workbook_is_a_clean_error(tmp_path: Path) -> None:
     assert "Workbook not found" in result.stderr
     assert "Traceback" not in result.stderr
     assert list(tmp_path.iterdir()) == []
+
+
+def test_reason_tally_without_any_code() -> None:
+    """An all-empty reason-code column is read as float; that is no codes."""
+    df = pd.read_csv(io.StringIO("analysis_audit_status,analysis_audit_reason_codes\nPASS,\nPASS,\n"))
+    assert mr.tally_reasons(df) == {}
+
+
+def test_reason_tally_counts_review_and_fail_rows_only() -> None:
+    df = pd.DataFrame(
+        {
+            "analysis_audit_status": ["PASS", "REVIEW", "FAIL", "FAIL", "CRM_QC"],
+            "analysis_audit_reason_codes": [
+                None,
+                "range_flag",
+                "missing_key;range_flag",
+                "stage3_issue",
+                "missing_key",
+            ],
+        }
+    )
+    assert mr.tally_reasons(df) == {"missing_key": 1, "range_flag": 2, "stage3_issue": 1}
+
+
+def test_config_dir_is_relative_inside_the_repository(tmp_path: Path) -> None:
+    assert mr.summary_config_dir(REPO_ROOT / "configs") == "configs"
+    assert mr.summary_config_dir(REPO_ROOT / "tests" / "golden") == "tests/golden"
+    assert mr.summary_config_dir(tmp_path) == tmp_path.as_posix()

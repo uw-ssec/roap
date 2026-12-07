@@ -33,6 +33,22 @@ CHECKED = ("PASS", "REVIEW", "FAIL")
 REASON_COL = "analysis_audit_reason_codes"
 
 
+def tally_reasons(df: pd.DataFrame) -> dict[str, int]:
+    """Count each reason code on the REVIEW and FAIL rows."""
+    rows = df["analysis_audit_status"].isin(["REVIEW", "FAIL"])
+    # An all-empty column is read as float, so make the cells text first.
+    codes = df.loc[rows, REASON_COL].dropna().astype(str).str.split(";").explode()
+    return {code: int(n) for code, n in sorted(codes.value_counts().items())}
+
+
+def summary_config_dir(config_dir: Path) -> str:
+    """The config folder relative to the repository, else absolute; forward slashes."""
+    try:
+        return config_dir.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return config_dir.as_posix()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -84,8 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     expected = dict(zip(CHECKED, args.expect, strict=True))
     differs = [name for name in CHECKED if actual[name] != expected[name]]
 
-    codes = df.loc[status.isin(["REVIEW", "FAIL"]), REASON_COL].dropna().str.split(";").explode()
-    reasons = {code: int(n) for code, n in sorted(codes.value_counts().items())}
+    reasons = tally_reasons(df)
 
     summary = {
         "run_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -95,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
             "name": workbook.name,
             "sha256": hashlib.sha256(workbook.read_bytes()).hexdigest(),
         },
-        "config_dir": str(config_dir),
+        "config_dir": summary_config_dir(config_dir),
         "expected": expected,
         "actual": actual,
         "reason_codes_on_review_and_fail": reasons,
