@@ -70,18 +70,19 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
 - `roap.validate.validate_workbook` checks a raw workbook and a config dir
   before a run, without running a Stage or writing a file, and returns a
   JSON-serialisable report; `format_report` gives its lines. An error is what
-  `roap run` would stop on: an unreadable workbook or sheet, an unusable QC,
-  alias or CRM values config, a missing or ambiguous Stage QC column, a missing
-  Stage 2 replicate key column, an unknown `CRM_BATCH`, a CRM row without
-  numeric TA, or a `sample_type` that the Tag prefix contradicts. A warning is a
-  non-numeric or out-of-range value, a missing schema-required column the run
-  completes without, or a CRM Tag naming a batch other than `CRM_BATCH`. Each
-  issue gives the sheet, the Excel row (header is row 1), the column and a
-  stable check code. The rules are the engine's own:
-  `row_roles.declared_role_mismatches`, `qc_ta_ph.certified_crm_ta`,
-  `qc_ta_ph.qc_column_params` and `qc_ta_ph.sample_type_columns` are factored
-  out of the existing checks, unchanged. `roap validate` does not use it yet
-  (#19)
+  `roap run` would stop on: an unreadable workbook or sheet, `SHEET: all` on a
+  workbook with several sheets, an unusable Stage config, alias file or CRM
+  values file, a missing or ambiguous Stage QC column, no Sample row with every
+  Stage 2 replicate key, a user alias that disagrees with a raw synonym, an
+  unknown `CRM_BATCH`, a CRM row without numeric TA, or a `sample_type` that the
+  Tag prefix contradicts. A warning is a non-numeric or out-of-range value, a
+  missing schema-required column the run completes without, or a CRM Tag naming
+  a batch other than `CRM_BATCH`. Each issue gives the sheet, the Excel row
+  (header is row 1), the column and a stable check code. The rules are the
+  engine's own: `row_roles.declared_role_mismatches`,
+  `qc_ta_ph.certified_crm_ta`, `qc_ta_ph.qc_column_params` and
+  `qc_ta_ph.sample_type_columns` are factored out of the existing checks,
+  unchanged. `roap validate` does not use it yet (#19)
 
 ### Changed
 

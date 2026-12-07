@@ -18,6 +18,7 @@ import pytest
 import yaml
 
 from roap import pipeline, qc_ta_ph, stage1a, stage1b, stage2, stage3, stage4
+from roap import schema, validate
 from roap.common import read_excel_sheets
 from roap.row_roles import DeclaredRoleMismatchError
 from roap.stage_config import load_stage_config
@@ -158,9 +159,12 @@ def test_missing_schema_column_that_does_not_stop_is_a_warning(tmp_path, example
 
 def test_engine_stop_in_a_sheet_check_is_an_error(tmp_path, example, capsys) -> None:
     # Two pH synonyms in one conflict group disagree: Stage 1A stops.
+    example.loc[3, "ph_calculated"] = 9.6  # checked after ph_observed
     xlsx = _workbook(tmp_path, example.assign(ph_observed=example["pH_lab"] + 0.1))
     report = validate_workbook(xlsx)
     [issue] = _issues(report, "run_stops")
+    # The stop on ph_observed does not end the checks of the other columns.
+    assert (5, "ph_calculated") in [(i["row"], i["column"]) for i in _issues(report, "out_of_range")]
     assert (issue["sheet"], issue["row"], issue["column"], issue["severity"]) == ("oa_data", None, None, "error")
     assert issue["message"].startswith("Conflicting aliases for canonical column 'ph_observed'")
     assert capsys.readouterr() == ("", "")
@@ -343,6 +347,7 @@ def test_all_sheets_report_their_sheet_name(tmp_path, example) -> None:
     report = validate_workbook(xlsx, _config_dir(tmp_path, {"SHEET": "all"}))
     assert report["sheets"] == ["leg1", "leg2"]
     assert [(i["sheet"], i["row"], i["check"]) for i in report["issues"]] == [
+        (None, None, "multiple_sheets"),
         ("leg1", 6, "out_of_range"),
         ("leg2", None, "missing_column"),
         ("leg2", 6, "out_of_range"),
@@ -484,3 +489,106 @@ def test_format_report(tmp_path, example) -> None:
 def test_format_report_valid() -> None:
     report = {"valid": True, "file": "bench.xlsx", "n_errors": 0, "n_warnings": 0, "issues": []}
     assert format_report(report) == ["VALID: bench.xlsx has 0 errors and 0 warnings."]
+
+
+# --- cases where the run stops after Stage QC (#19 review) -----------------
+
+
+@pytest.mark.parametrize(("stage", "stem"), [("stage1b", "05_stage1b"), ("stage3", "07_stage3"), ("stage4", "08_stage4")])
+def test_unusable_later_stage_config(tmp_path, stage, stem) -> None:
+    cfg = _config_dir(tmp_path)
+    (cfg / f"{stem}.yaml").write_text('compatible_pipeline_version: ">=9999.0"\n')
+    report = validate_workbook(WORKBOOK, cfg)
+    [issue] = _issues(report, "config_invalid")
+    assert (issue["sheet"], issue["row"], issue["column"], issue["severity"]) == (None, None, None, "error")
+    assert f"{stem}.yaml' requires pipeline version >=9999.0" in issue["message"]
+    with pytest.raises(SystemExit, match="requires pipeline version >=9999.0"):
+        load_stage_config(stage, cfg / f"{stem}.yaml")
+
+
+def test_no_sample_row_with_every_replicate_key_is_an_error(tmp_path, example) -> None:
+    # Each key column has values, but no Sample row has all of them.
+    example.loc[0:9, "cruise_id"] = None
+    example.loc[10:19, "station_id"] = None
+    xlsx = _workbook(tmp_path, example)
+    report = validate_workbook(xlsx)
+    assert _issues(report, "missing_column") == []
+    assert _issues(report, "replicate_keys_incomplete") == [
+        {
+            "sheet": "oa_data",
+            "row": None,
+            "column": None,
+            "severity": "error",
+            "check": "replicate_keys_incomplete",
+            "message": (
+                "No Sample row has a value for every replicate group key "
+                "(cruise_id, transect_id, station_id, sample_id, depth_bin_m, sample_day); "
+                "`roap run` stops at Stage 2, which groups replicates by them."
+            ),
+        }
+    ]
+    with pytest.raises(SystemExit):
+        pipeline.run_pipeline(xlsx, tmp_path / "out", log=lambda _m: None)
+
+
+def test_unparseable_replicate_key_counts_as_missing(tmp_path, example) -> None:
+    # Stage 2 derives sample_day from sample_date; text that is not a date is missing.
+    example["sample_date"] = example["sample_date"].astype(object)
+    example.loc[0:19, "sample_date"] = "soon"
+    report = validate_workbook(_workbook(tmp_path, example))
+    assert [i["check"] for i in report["issues"] if i["severity"] == "error"] == ["replicate_keys_incomplete"]
+
+
+def test_user_alias_conflict_is_an_error(tmp_path, example) -> None:
+    example["Sal_PSS78"] = example["salinity"] + 1.0
+    xlsx = _workbook(tmp_path, example)
+    cfg = _config_dir(tmp_path, aliases={"salinity": ["Sal_PSS78"]})
+    report = validate_workbook(xlsx, cfg)
+    [issue] = _issues(report, "alias_conflict")
+    assert (issue["sheet"], issue["row"], issue["column"], issue["severity"]) == ("oa_data", None, None, "error")
+    assert issue["message"].startswith(
+        "Conflicting aliases for canonical column 'salinity': 'Sal_PSS78' and 'salinity' hold different values."
+    )
+    # The engine: Stage 1A's call on the same frame and aliases stops.
+    aliases = load_stage_config("stage1a", None, cfg / "schema_aliases.yaml").schema_aliases
+    with pytest.raises(SystemExit, match="Conflicting aliases for canonical column 'salinity'"):
+        schema.check_user_alias_conflicts(read_excel_sheets(xlsx, 0)["oa_data"], aliases, after_stage1a=False)
+
+
+def test_all_with_several_sheets_is_an_error(tmp_path, example) -> None:
+    xlsx = _write(tmp_path / "legs.xlsx", {"leg1": example, "leg2": example})
+    report = validate_workbook(xlsx, _config_dir(tmp_path, {"SHEET": "all"}))
+    assert report["sheets"] == ["leg1", "leg2"]
+    assert _issues(report, "multiple_sheets") == [
+        {
+            "sheet": None,
+            "row": None,
+            "column": None,
+            "severity": "error",
+            "check": "multiple_sheets",
+            "message": (
+                "SHEET is 'all' and the workbook has 2 sheets; `roap run` stops at the Stage 1A "
+                "handoff, which reads one sheet's Stage QC output. Set SHEET to one sheet name."
+            ),
+        }
+    ]
+    # The engine: the Stage 1A handoff stops on Stage QC's output for two sheets.
+    for name in ("leg1", "leg2"):
+        (tmp_path / "qc" / f"sheet_{name}" / "data").mkdir(parents=True)
+        (tmp_path / "qc" / f"sheet_{name}" / "data" / "derived.csv").write_text("a\n1\n")
+    with pytest.raises(SystemExit, match="Multiple derived.csv files found"):
+        pipeline._qc_derived_csv(tmp_path / "qc", xlsx, "all")
+
+
+def test_all_with_one_sheet_is_fine(tmp_path, example) -> None:
+    report = validate_workbook(_workbook(tmp_path, example), _config_dir(tmp_path, {"SHEET": "all"}))
+    assert report["n_errors"] == 0
+
+
+def test_validator_bug_in_a_sheet_check_is_not_an_issue(monkeypatch) -> None:
+    def bug(*_a, **_k):
+        raise KeyError("validator bug")
+
+    monkeypatch.setattr(validate, "_check_canonicals", bug)
+    with pytest.raises(KeyError, match="validator bug"):
+        validate_workbook(WORKBOOK)

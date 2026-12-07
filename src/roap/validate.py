@@ -21,10 +21,16 @@ import pandas as pd
 
 from . import qc_ta_ph, row_roles
 from .common import read_excel_sheets
-from .pipeline import _ALIASES_STEM, _crm_values_path, _qc_sheet, _stage_config_path
+from .pipeline import _ALIASES_STEM, _STAGES, STAGE_ORDER, _crm_values_path, _qc_sheet, _stage_config_path
 from .policy import _RANGE_MAP, _range_flags
-from .schema import QC_RAW_SYNONYMS, build_numeric_candidates_for_canonical, coalesce_aliases_for_canonical
-from .stage_config import StageConfig, load_stage_config
+from .schema import (
+    QC_RAW_SYNONYMS,
+    build_numeric_candidates_for_canonical,
+    check_user_alias_conflicts,
+    coalesce_aliases_for_canonical,
+)
+from .stage2 import _complete_key_mask, add_time_and_depth_keys
+from .stage_config import STAGES, StageConfig, load_stage_config
 
 __all__ = ["format_report", "validate_workbook"]
 
@@ -33,11 +39,14 @@ __all__ = ["format_report", "validate_workbook"]
 _DERIVED_KEYS = {"depth_bin_m": "depth_m", "sample_day": "sample_date"}
 
 
-def _attempt(call: Callable[[], Any]) -> Tuple[Any, Optional[str]]:
+def _attempt(call: Callable[[], Any], *, broad: bool = False) -> Tuple[Any, Optional[str]]:
     """``(result, None)``, or ``(None, message)`` for a call that stops.
 
-    ``common.die`` prints its message to stderr and raises ``SystemExit(2)``,
-    so stderr is captured; nothing reaches the real stdout or stderr.
+    The engine stops with ``SystemExit`` or ``ValueError``. ``common.die``
+    prints its message to stderr and raises ``SystemExit(2)``, so stderr is
+    captured; nothing reaches the real stdout or stderr. ``broad`` also
+    catches any other exception, for reading files (a file that is not a
+    workbook raises all sorts); elsewhere it would hide a validator bug.
     """
     err = io.StringIO()
     try:
@@ -45,7 +54,9 @@ def _attempt(call: Callable[[], Any]) -> Tuple[Any, Optional[str]]:
             return call(), None
     except SystemExit as exc:
         text = exc.code if isinstance(exc.code, str) else err.getvalue()
-    except Exception as exc:  # e.g. a file that is not a workbook
+    except Exception as exc:
+        if not (broad or isinstance(exc, ValueError)):
+            raise
         text = str(exc) or type(exc).__name__
     text = text.strip()
     return None, text[len("ERROR: "):] if text.startswith("ERROR: ") else text
@@ -99,7 +110,7 @@ def _check_workbook(xlsx: Path, cfg_dir: Optional[Path], sheet: Union[int, str],
         def path(name: str) -> Optional[str]:
             return _stage_config_path(cfg_dir, name, lambda _msg: None)
 
-        cfg, err = _attempt(lambda: load_stage_config(stage, path(stem), path(_ALIASES_STEM)))
+        cfg, err = _attempt(lambda: load_stage_config(stage, path(stem), path(_ALIASES_STEM)), broad=True)
         if err:
             issues.append(_issue("error", "config_invalid", err))
         return cfg
@@ -108,14 +119,14 @@ def _check_workbook(xlsx: Path, cfg_dir: Optional[Path], sheet: Union[int, str],
     if qc is None:
         return []
     params = dict(qc.config.get("parameters") or {})
-    p, err = _attempt(lambda: qc_ta_ph.qc_run_parameters(params))
+    p, err = _attempt(lambda: qc_ta_ph.qc_run_parameters(params), broad=True)
     if err:
         issues.append(_issue("error", "config_invalid", err))
         return []
 
     if p["CRM_CORRECT_TA"]:
         crm_path = _crm_values_path(params, cfg_dir, xlsx)
-        _, err = _attempt(lambda: crm_path is not None and qc.load_crm_values(crm_path))
+        _, err = _attempt(lambda: crm_path is not None and qc.load_crm_values(crm_path), broad=True)
         if err:
             issues.append(_issue("error", "config_invalid", err))
         else:
@@ -124,20 +135,30 @@ def _check_workbook(xlsx: Path, cfg_dir: Optional[Path], sheet: Union[int, str],
             )
             if err:
                 issues.append(_issue("error", "unknown_crm_batch", err))
-    stage1a, stage2 = config("stage1a", "04_stage1a"), config("stage2", "06_stage2")
+    # Every later Stage's config, as run_pipeline loads it (stage_config.STAGES
+    # and pipeline.STAGE_ORDER list the same Stages in the same order).
+    configs = {stage: config(stage, _STAGES[sid][0]) for stage, sid in zip(STAGES[1:], STAGE_ORDER[1:])}
 
-    frames, err = _attempt(lambda: read_excel_sheets(xlsx, _qc_sheet(qc, sheet)))
+    selection = _qc_sheet(qc, sheet)
+    frames, err = _attempt(lambda: read_excel_sheets(xlsx, selection), broad=True)
     if err:
         issues.append(_issue("error", "workbook_unreadable", err))
         return []
+    if selection == "all" and len(frames) > 1:  # pipeline._qc_derived_csv stops on several sheets
+        issues.append(
+            _issue(
+                "error",
+                "multiple_sheets",
+                f"SHEET is 'all' and the workbook has {len(frames)} sheets; `roap run` stops at the Stage 1A "
+                "handoff, which reads one sheet's Stage QC output. Set SHEET to one sheet name.",
+            )
+        )
     for name, df in frames.items():
-        _, err = _attempt(lambda: _check_sheet(str(name), df, p, qc, stage1a, stage2, issues))
-        if err:
-            issues.append(_issue("error", "run_stops", err, sheet=str(name)))
+        _check_sheet(str(name), df, p, qc, configs, issues)
     return [str(name) for name in frames]
 
 
-def _check_sheet(name, df, p, qc: StageConfig, stage1a, stage2, issues: List) -> None:
+def _check_sheet(name, df, p, qc: StageConfig, configs: Dict[str, Optional[StageConfig]], issues: List) -> None:
     def add(severity: str, check: str, message: str, pos=None, column=None) -> None:
         row = None if pos is None else int(pos) + 2  # Excel row: header is row 1
         issues.append(_issue(severity, check, message, name, row, column))
@@ -152,13 +173,18 @@ def _check_sheet(name, df, p, qc: StageConfig, stage1a, stage2, issues: List) ->
             cols[param] = col
 
     tag_col = cols.get("SAMPLE_TAG_COL")
+    roles = None
     if tag_col is not None:
-        _check_row_roles(df, p, tag_col, cols.get("TA_COL"), qc.schema_aliases, add)
-    if stage1a is not None:
-        _check_canonicals(df, p, stage1a, stage2, add)
+        roles = row_roles.assign_row_roles(df, p["ROW_ROLE_PREFIXES"], tag_col)
+        _, err = _attempt(lambda: _check_row_roles(df, p, tag_col, roles, cols.get("TA_COL"), qc.schema_aliases, add))
+        if err:
+            add("error", "run_stops", err)
+    if configs["stage1a"] is not None:
+        sample = None if roles is None else roles == row_roles.RowRole.SAMPLE.value
+        _check_canonicals(df, p, configs["stage1a"], configs["stage2"], sample, add)
 
 
-def _check_row_roles(df, p, tag_col: str, ta_col: Optional[str], aliases, add) -> None:
+def _check_row_roles(df, p, tag_col: str, roles: pd.Series, ta_col: Optional[str], aliases, add) -> None:
     prefixes = p["ROW_ROLE_PREFIXES"]
     for m in row_roles.declared_role_mismatches(df, prefixes, tag_col, qc_ta_ph.sample_type_columns(aliases)):
         role = "a CRM" if m.declared is row_roles.RowRole.CRM else "a Standard"
@@ -171,7 +197,7 @@ def _check_row_roles(df, p, tag_col: str, ta_col: Optional[str], aliases, add) -
             m.column,
         )
 
-    crm = (row_roles.assign_row_roles(df, prefixes, tag_col) == row_roles.RowRole.CRM.value).to_numpy(bool)
+    crm = (roles == row_roles.RowRole.CRM.value).to_numpy(bool)
     tags = df[tag_col]
     if ta_col is not None and not p["NO_REQUIRE_TA_FOR_CRM"]:
         for pos in np.flatnonzero(crm & pd.to_numeric(df[ta_col], errors="coerce").isna().to_numpy()):
@@ -203,23 +229,44 @@ def _check_row_roles(df, p, tag_col: str, ta_col: Optional[str], aliases, add) -
                 )
 
 
-def _check_canonicals(df, p, stage1a: StageConfig, stage2: Optional[StageConfig], add) -> None:
-    """Required and numeric canonical columns, coalesced from their aliases as Stage 1A does."""
+def _check_canonicals(
+    df, p, stage1a: StageConfig, stage2: Optional[StageConfig], sample: Optional[pd.Series], add
+) -> None:
+    """Required, replicate-key and numeric canonical columns, coalesced from their aliases as Stage 1A does."""
     candidates = stage1a.config["canonical_candidates"]
     groups = stage1a.config.get("conflict_check_alias_groups", {})
+    # Stage 1A checks user aliases against raw synonyms before coalescing.
+    _, err = _attempt(lambda: check_user_alias_conflicts(df, stage1a.schema_aliases, after_stage1a=False))
+    if err:
+        add("error", "alias_conflict", err)
 
-    def coalesce(canonical: str) -> Tuple[pd.Series, pd.Series]:
-        return coalesce_aliases_for_canonical(df, canonical, list(candidates[canonical]), groups)
+    coalesced: Dict[str, Any] = {}
 
-    keys = [_DERIVED_KEYS.get(k, k) for k in stage2.config["replicate_group_keys"]] if stage2 else []
+    def coalesce(canonical: str) -> Optional[Tuple[pd.Series, pd.Series]]:
+        """(values, source column per row), or None where Stage 1A stops on this canonical."""
+        if canonical not in coalesced:
+            coalesced[canonical], err = _attempt(
+                lambda: coalesce_aliases_for_canonical(df, canonical, list(candidates[canonical]), groups)
+            )
+            if err:
+                add("error", "run_stops", err)
+        return coalesced[canonical]
+
+    requested = list(stage2.config["replicate_group_keys"]) if stage2 else []
+    keys = [_DERIVED_KEYS.get(k, k) for k in requested]
     required = stage1a.config.get("required_columns", {})
     required = [c for group in (required.values() if isinstance(required, dict) else [required]) for c in group]
     qc_columns = {QC_RAW_SYNONYMS[param][0] for param in qc_ta_ph.qc_column_params(p)}
+    key_missing = False
     for canonical in dict.fromkeys(keys + required):
-        if canonical in qc_columns or canonical not in candidates or coalesce(canonical)[1].notna().any():
+        if canonical in qc_columns or canonical not in candidates:
+            continue
+        found = coalesce(canonical)
+        if found is None or found[1].notna().any():
             continue
         names = ", ".join(dict.fromkeys([canonical, *candidates[canonical]]))
         if canonical in keys:
+            key_missing = True
             add(
                 "error",
                 "missing_column",
@@ -236,9 +283,31 @@ def _check_canonicals(df, p, stage1a: StageConfig, stage2: Optional[StageConfig]
                 column=canonical,
             )
 
+    # Stage 2 (replicate_harmonise) stops unless some Sample row has every key.
+    if requested and sample is not None and not key_missing:
+        frame = pd.DataFrame(index=df.index)
+        for key in dict.fromkeys(keys):
+            if key in candidates and coalesce(key) is not None:
+                frame[key] = coalesce(key)[0]
+            elif key in df.columns:
+                frame[key] = df[key]
+        frame, err = _attempt(
+            lambda: add_time_and_depth_keys(frame, [], depth_bin_m=stage2.config.get("depth_bin_m", 1.0))
+        )
+        used = [k for k in requested if frame is not None and k in frame.columns]
+        if err:
+            add("error", "run_stops", err)
+        elif not (_complete_key_mask(frame, used) & sample).any():
+            add(
+                "error",
+                "replicate_keys_incomplete",
+                f"No Sample row has a value for every replicate group key ({', '.join(used)}); "
+                "`roap run` stops at Stage 2, which groups replicates by them.",
+            )
+
     policy = stage1a.range_policy
     for canonical in build_numeric_candidates_for_canonical():
-        if canonical not in candidates:
+        if canonical not in candidates or coalesce(canonical) is None:
             continue
         values, source = coalesce(canonical)
         low, high = (getattr(policy, a) for a in _RANGE_MAP[canonical][:2]) if canonical in _RANGE_MAP else (
