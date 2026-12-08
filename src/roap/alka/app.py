@@ -1,5 +1,5 @@
 """
-alka.app — the Alka window: assemble panels, wire the Run button.
+alka.app — the Alka window: assemble panels, wire the Run and Validate buttons.
 
 Deliberately thin. This file's job is to lay out the panels and connect the
 Run button to the runner. It holds almost no logic of its own — the logic
@@ -20,6 +20,7 @@ from tkinter import ttk, scrolledtext
 
 from .state import AppState
 from . import runner
+from . import validator
 from . import results as results_reader
 from .open_folder import open_in_file_browser
 from . import figures as figures_launcher
@@ -67,6 +68,8 @@ class AlkaApp:
         btns.grid(row=2, column=0, sticky="we", pady=(2, 6))
         self.run_btn = ttk.Button(btns, text="Run pipeline", command=self._run)
         self.run_btn.pack(side="left", padx=4)
+        self.validate_btn = ttk.Button(btns, text="Validate only", command=self._validate)
+        self.validate_btn.pack(side="left", padx=4)
         self.cancel_btn = ttk.Button(btns, text="Cancel", command=self._cancel_run,
                                      state="disabled")
         self.cancel_btn.pack(side="left", padx=4)
@@ -123,6 +126,7 @@ class AlkaApp:
             return
         self._cancel.clear()
         self.run_btn.configure(state="disabled")
+        self.validate_btn.configure(state="disabled")
         self.cancel_btn.configure(state="normal")
         self.progress.start(12)
         self._log("")
@@ -132,6 +136,7 @@ class AlkaApp:
             def done():
                 self.progress.stop()
                 self.run_btn.configure(state="normal")
+                self.validate_btn.configure(state="normal")
                 self.cancel_btn.configure(state="disabled")
                 self.state.is_running = False
                 self._log("")
@@ -163,6 +168,32 @@ class AlkaApp:
             on_finish=on_finish,
             cancel_event=self._cancel,
         )
+
+    def _validate(self):
+        problem = validator.check_inputs(self.state.input_xlsx, self.state.sheet)
+        if problem:
+            self._log(problem)
+            return
+        self.run_btn.configure(state="disabled")
+        self.validate_btn.configure(state="disabled")
+        self._log("")
+        self._log("=== Validating workbook ===")
+        xlsx, sheet, project = self.state.input_xlsx, self.state.sheet, self.state.project_root
+
+        def done(lines: list[str]):
+            for line in lines:
+                self._log(line)
+            self._log("=== Validation finished ===")
+            self.run_btn.configure(state="normal")
+            self.validate_btn.configure(state="normal")
+
+        def work():
+            # validation_lines never raises. The worker's one Tk call is
+            # root.after, which hands the lines to the UI thread.
+            lines = validator.validation_lines(xlsx, sheet, project)
+            self.root.after(0, done, lines)
+
+        threading.Thread(target=work, daemon=True).start()
 
     def _cancel_run(self):
         self._cancel.set()

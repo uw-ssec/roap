@@ -384,3 +384,83 @@ def test_stop_process_tree_kills_group_member_born_after_snapshot(
             os.killpg(proc.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+
+
+# --- Alka (src/roap/alka), the guided GUI ------------------------------------
+
+ALKA_LAUNCH_SCRIPT = """
+import tkinter as tk
+from roap.alka import app as alka_app
+
+root = tk.Tk()
+app = alka_app.AlkaApp(root)
+root.update()
+assert root.title() == alka_app.APP_TITLE, root.title()
+root.after(1500, root.destroy)
+root.mainloop()
+print("ALKA_SMOKE_OK")
+"""
+
+
+def test_alka_launches_and_closes() -> None:
+    result = run_gui_script(ALKA_LAUNCH_SCRIPT)
+    assert "ALKA_SMOKE_OK" in result.stdout
+
+
+# Clicks "Validate only", then Run while validation is in progress, and waits
+# inside the real mainloop for the result. argv: the workbook.
+ALKA_VALIDATE_SCRIPT = """
+import sys
+import tkinter as tk
+from roap.alka import app as alka_app
+
+root = tk.Tk()
+app = alka_app.AlkaApp(root)
+app.input_panel.input_var.set(sys.argv[1])
+app.validate_btn.invoke()
+print("BUSY", app.run_btn.instate(["disabled"]), app.validate_btn.instate(["disabled"]))
+app.run_btn.invoke()  # disabled: must do nothing
+
+def poll(left=600):
+    if app.validate_btn.instate(["!disabled"]) or left == 0:
+        print("RUN_ENABLED", app.run_btn.instate(["!disabled"]))
+        print("VALIDATE_ENABLED", app.validate_btn.instate(["!disabled"]))
+        print("LOG_START")
+        print(app.log.get("1.0", "end"))
+        root.destroy()
+    else:
+        root.after(100, poll, left - 1)
+
+root.after(100, poll)
+root.mainloop()
+"""
+
+
+def _alka_validate(workbook: Path) -> tuple[str, list[str]]:
+    result = run_gui_script(ALKA_VALIDATE_SCRIPT, str(workbook))
+    out = result.stdout
+    assert "BUSY True True" in out, out
+    assert "RUN_ENABLED True" in out and "VALIDATE_ENABLED True" in out, out
+    log = out.split("LOG_START\n", 1)[1].splitlines()
+    assert not any("Starting pipeline" in x or "Cannot run" in x for x in log), log
+    return out, log
+
+
+def test_alka_validate_only_example_is_valid() -> None:
+    workbook = REPO_ROOT / "examples" / "example_data.xlsx"
+    _, log = _alka_validate(workbook)
+    assert any(x.startswith(f"VALID: {workbook} has 0 errors") for x in log), log
+
+
+def test_alka_validate_only_invalid_workbook_shows_rows(tmp_path: Path) -> None:
+    import pandas as pd
+
+    df = pd.read_excel(REPO_ROOT / "examples" / "example_data.xlsx")
+    df.loc[0, ["sample_tag", "crm_or_sample"]] = ["Batch213_1", "crm"]
+    workbook = tmp_path / "bench.xlsx"
+    df.to_excel(workbook, sheet_name="oa_data", index=False)
+    _, log = _alka_validate(workbook)
+    assert any(x.startswith(f"INVALID: {workbook} has 1 error") for x in log), log
+    assert any(
+        x.startswith("ERROR sheet oa_data, row 2, column crm_or_sample [role_mismatch]: ") for x in log
+    ), log

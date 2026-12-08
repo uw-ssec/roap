@@ -82,7 +82,15 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   engine's own: `row_roles.declared_role_mismatches`,
   `qc_ta_ph.certified_crm_ta`, `qc_ta_ph.qc_column_params` and
   `qc_ta_ph.sample_type_columns` are factored out of the existing checks,
-  unchanged. `roap validate` does not use it yet (#19)
+  unchanged. `roap validate` calls it (#19)
+- Alka (`python -m roap.alka.app`) has a **Validate only** button next to **Run
+  pipeline**. It needs only an input workbook (no output folder, no bash),
+  checks it with `validate_workbook` against the sheet and config dir a run
+  would use, writes nothing, and shows the `format_report` lines in the log:
+  `VALID:` or `INVALID:`, then each issue with its sheet, Excel row and column.
+  Run and Validate only are disabled while either is in progress.
+  `config_writer.run_config_dir` is the one rule for which config dir a run
+  uses, factored out of `write_stage_configs` unchanged (#19)
 - `docs/manual-regression.md` describes the pre-release check on the unpublished
   April 2026 dataset (ADR-0008: 22 PASS, 16 REVIEW, 0 FAIL), which never runs in
   CI. `pixi run manual-regression WORKBOOK` (`tools/manual_regression.py`) runs
@@ -117,6 +125,14 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `tools/stamp_carbonate_provenance.py`, or set `carbonate_calc.enabled` so
   Stage 4 calculates and stamps them. The example workbook now carries the three
   columns with synthetic labels, so its verdicts are unchanged (#16)
+- **Breaking:** `roap validate INPUT_XLSX [--config-dir DIR] [--sheet N]` now
+  checks the workbook with `validate_workbook` and prints `format_report`'s
+  lines, or the report as JSON with `--json`. It exits 1 when there is an error
+  (something `roap run` would stop on, including a missing workbook or config
+  dir) and 0 otherwise; warnings do not change the exit code. It used to print a
+  `[STUB]` line and `{"status": "stub", ...}` and exit 0 on any readable
+  workbook. `--sheet` is new and, as in `roap run`, a QC config's `SHEET` wins
+  over it. The no-op `--gui` option is removed and is now a usage error (#19)
 
 ### Deprecated
 
@@ -182,6 +198,13 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   writing anything, with no `.bak`, and says to run without `--in-place`, which
   writes `<name>_provenance.xlsx` (the stamped sheet only) and leaves the source
   untouched. `--in-place` on a one-sheet workbook is unchanged (#128)
+- Stage QC no longer crashes with `cannot insert n, already exists`, or silently
+  drops the groups, when `GROUP_BY` names an existing column called like a
+  column of the TA or pH-standard corrections table (`n`, `correction`, `sd`,
+  `group_has_min_n`, `overall_n`, `overall_correction`, `overall_sd`). It now
+  stops before any correction with a `ValueError` that names the `GROUP_BY`
+  value and those columns and asks for the column to be renamed. A `GROUP_BY`
+  that names no column is still ignored (#127)
 
 ## [2026.11.0] - 2026-11-04
 
