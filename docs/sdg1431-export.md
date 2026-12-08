@@ -20,6 +20,11 @@ writes the data sheet.
    pixi run roap run my_data.xlsx my_output
    ```
 
+   The export carries whatever this run decided, so export from the run you
+   would report: give `roap run` the same `--config-dir` you use for your real
+   runs. Without it, each Stage uses its built-in default settings, which can
+   give different Stage 4 verdicts for the same workbook.
+
 2. Write the data sheet from that run:
 
    ```bash
