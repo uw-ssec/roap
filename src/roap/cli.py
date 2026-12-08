@@ -78,37 +78,25 @@ def run(
 def validate(
     input_xlsx: Path = typer.Argument(..., help="Path to input Excel workbook"),
     config_dir: Optional[Path] = typer.Option(None, "--config-dir", "-c", help="Directory containing stage config YAMLs"),
+    sheet: int = typer.Option(0, "--sheet", min=0, help="Zero-based Excel sheet index"),
     json_output: bool = typer.Option(False, "--json", help="Output machine-readable JSON"),
-    gui: bool = typer.Option(False, "--gui", help="Open GUI validation window (requires display)"),
 ) -> None:
-    """Pre-flight validation of input Excel workbook.
+    """Check a workbook before a run, without running a Stage or writing a file.
 
-    Checks: required columns present (via aliases), dtypes plausible,
-    CRM/std tags correct, CRM_BATCH in certified values.
+    Reports each issue with its sheet, Excel row and column. An error is
+    something `roap run` would stop on; a warning is something the run
+    completes with but flags or gets wrong. Exits 1 when there is an error, 0
+    otherwise: warnings do not change the exit code.
     """
-    if not input_xlsx.exists():
-        typer.echo(f"Error: Input file not found: {input_xlsx}", err=True)
-        raise typer.Exit(code=1)
+    from .validate import format_report, validate_workbook
 
-    if config_dir and not config_dir.exists():
-        typer.echo(f"Error: Config directory not found: {config_dir}", err=True)
-        raise typer.Exit(code=1)
-
-    typer.echo(f"Validating: {input_xlsx}")
-    if config_dir:
-        typer.echo(f"Using configs from: {config_dir}")
-
-    # TODO: Implement actual validation logic
-    # For now, just check file exists and is readable
-    try:
-        import pandas as pd
-        df = pd.read_excel(input_xlsx, sheet_name=0)
-        typer.echo(f"  Sheets: {df.shape[1]} columns, {df.shape[0]} rows")
-        typer.echo("  [STUB] Validation logic not yet implemented")
-        if json_output:
-            typer.echo(json.dumps({"status": "stub", "file": str(input_xlsx), "rows": df.shape[0], "cols": df.shape[1]}))
-    except Exception as e:
-        typer.echo(f"Error reading Excel: {e}", err=True)
+    report = validate_workbook(input_xlsx, config_dir, sheet=sheet)
+    if json_output:
+        typer.echo(json.dumps(report, indent=2))
+    else:
+        for line in format_report(report):
+            typer.echo(line)
+    if not report["valid"]:
         raise typer.Exit(code=1)
 
 

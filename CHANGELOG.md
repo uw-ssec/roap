@@ -82,7 +82,7 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   engine's own: `row_roles.declared_role_mismatches`,
   `qc_ta_ph.certified_crm_ta`, `qc_ta_ph.qc_column_params` and
   `qc_ta_ph.sample_type_columns` are factored out of the existing checks,
-  unchanged. `roap validate` does not use it yet (#19)
+  unchanged. `roap validate` calls it (#19)
 - Alka (`python -m roap.alka.app`) has a **Validate only** button next to **Run
   pipeline**. It needs only an input workbook (no output folder, no bash),
   checks it with `validate_workbook` against the sheet and config dir a run
@@ -117,6 +117,14 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `tools/stamp_carbonate_provenance.py`, or set `carbonate_calc.enabled` so
   Stage 4 calculates and stamps them. The example workbook now carries the three
   columns with synthetic labels, so its verdicts are unchanged (#16)
+- **Breaking:** `roap validate INPUT_XLSX [--config-dir DIR] [--sheet N]` now
+  checks the workbook with `validate_workbook` and prints `format_report`'s
+  lines, or the report as JSON with `--json`. It exits 1 when there is an error
+  (something `roap run` would stop on, including a missing workbook or config
+  dir) and 0 otherwise; warnings do not change the exit code. It used to print a
+  `[STUB]` line and `{"status": "stub", ...}` and exit 0 on any readable
+  workbook. `--sheet` is new and, as in `roap run`, a QC config's `SHEET` wins
+  over it. The no-op `--gui` option is removed and is now a usage error (#19)
 
 ### Deprecated
 
@@ -177,6 +185,18 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   CRM/Standard Tag mismatch, as one line (`Stage 02 failed: <message>`) with
   exit code 2, as it does for Stages 1A to 4, instead of a traceback. Other
   exceptions still show a traceback (#129)
+- `tools/stamp_carbonate_provenance.py --in-place` no longer replaces a workbook
+  that has more than one sheet with the stamped sheet alone. It now stops before
+  writing anything, with no `.bak`, and says to run without `--in-place`, which
+  writes `<name>_provenance.xlsx` (the stamped sheet only) and leaves the source
+  untouched. `--in-place` on a one-sheet workbook is unchanged (#128)
+- Stage QC no longer crashes with `cannot insert n, already exists`, or silently
+  drops the groups, when `GROUP_BY` names an existing column called like a
+  column of the TA or pH-standard corrections table (`n`, `correction`, `sd`,
+  `group_has_min_n`, `overall_n`, `overall_correction`, `overall_sd`). It now
+  stops before any correction with a `ValueError` that names the `GROUP_BY`
+  value and those columns and asks for the column to be renamed. A `GROUP_BY`
+  that names no column is still ignored (#127)
 
 ## [2026.11.0] - 2026-11-04
 
