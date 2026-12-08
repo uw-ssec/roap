@@ -119,6 +119,14 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   verdict column). A missing export, an empty export, an existing output without
   `--overwrite`, a missing column or a pH off the total scale is an error (exit
   1, no file). `docs/sdg1431-export.md` covers the steps to the portal (#20)
+- `roap export --metadata-values FILE.csv` also writes the values of the IOC
+  metadata template that the run settles, as `number,element,value` rows to
+  paste into the template's "Your input" column: first and last date, site or
+  transect position, cruise IDs, and the column names, units and flag scheme of
+  depth, TA, pH (with its measurement temperature), temperature, salinity and
+  `PH_TMP`. `roap.sdg1431_export.build_sdg1431_metadata` builds them from the
+  data sheet; rows the run has nothing for are left out. Both output files are
+  checked before either is written. The template itself is not written (#20)
 
 ### Changed
 

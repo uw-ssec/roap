@@ -20,9 +20,9 @@ writes a run bundle you can verify later.
   GitHub Release publishes to PyPI.
 - **Not done yet:** the export for GOA-ON (`roap export`, see
   [docs/sdg1431-export.md](docs/sdg1431-export.md)) hasn't been tested by an
-  upload to the SDG 14.3.1 Data Portal, and it doesn't write the portal's
-  metadata sheet. A single in-process engine behind the CLI, GUI and shell is
-  tracked in [#43](https://github.com/uw-ssec/roap/issues/43).
+  upload to the SDG 14.3.1 Data Portal, and it writes only some values of the
+  portal's metadata sheet. A single in-process engine behind the CLI, GUI and
+  shell is tracked in [#43](https://github.com/uw-ssec/roap/issues/43).
 
 ## Quickstart
 

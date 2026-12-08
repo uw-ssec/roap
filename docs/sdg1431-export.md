@@ -25,24 +25,32 @@ writes the data sheet.
    runs. Without it, each Stage uses its built-in default settings, which can
    give different Stage 4 verdicts for the same workbook.
 
-2. Write the data sheet from that run:
+2. Write the data sheet from that run, and the metadata values that go with it:
 
    ```bash
-   pixi run roap export my_output --out my_output/sdg1431_data.xlsx
+   pixi run roap export my_output --out my_output/sdg1431_data.xlsx \
+     --metadata-values my_output/sdg1431_metadata_values.csv
    ```
 
    The command reads
    `my_output/oa_stage4_outputs/data/analysis_ready_export.csv`. It runs no
-   Stage. It won't replace an existing file unless you add `--overwrite`.
+   Stage. It won't replace an existing file unless you add `--overwrite`, and it
+   checks both output files before it writes either. `--metadata-values` is
+   optional; it writes the CSV file described in
+   [Filling in the metadata sheet](#filling-in-the-metadata-sheet), after the
+   data sheet. If that second write fails, the command stops with an error, but
+   the data sheet it has already written stays.
 
 3. Read the summary the command prints. It gives the number of rows, the Stage 4
-   verdicts (PASS, REVIEW, FAIL) of those rows, and how many TA (`ALKALI`) and
-   pH (`PH_TOT`) values were written.
+   verdicts (PASS, REVIEW, FAIL) of those rows, how many TA (`ALKALI`) and pH
+   (`PH_TOT`) values were written and, with `--metadata-values`, how many
+   metadata values.
 
-4. Fill in the portal's metadata sheet by hand, from the IOC
+4. Fill in the portal's metadata sheet from the IOC
    [metadata template](https://oceanexpert.org/downloadFile/44740). Follow the
-   [metadata instructions](https://oceanexpert.org/downloadFile/44351). ROAP
-   doesn't write this sheet.
+   [metadata instructions](https://oceanexpert.org/downloadFile/44351). Paste in
+   the values from step 2, then fill in the rest by hand. ROAP doesn't write or
+   change the template.
 
 5. Sign in to the portal with an [OceanExpert](https://oceanexpert.org) account.
    Upload the two sheets as a draft. Check the portal's report on your upload
@@ -101,29 +109,61 @@ The table comes from `COLUMN_MAP` and `UNITS` in `src/roap/sdg1431_export.py`.
   flag is 1 (not evaluated), 2 (range check ran), 3 (a REVIEW check fired on
   this value), 4 (a FAIL check fired on this value) or 9 (missing, or a TA or pH
   value left blank because it was not a measured value). Say in the metadata
-  sheet that the flags follow this scheme.
+  sheet that the flags follow this scheme; the `--metadata-values` file has the
+  text for each variable's "Data quality flag scheme" row.
 
 ## Filling in the metadata sheet
 
-The IOC metadata template has a row "Variable abbreviation in data files" for
-Depth, TA, pH, Temperature and Salinity. Enter the column names of this file
-there:
+The IOC metadata template is an Excel sheet of numbered rows, with the columns
+"Number", "Metadata element name" and "Your input". Most rows are about people,
+instruments and methods, which only your lab knows. Some rows describe the data
+sheet itself, and `--metadata-values` writes those to a CSV file (UTF-8) with
+three columns:
 
-| Variable    | Abbreviation     |
-| ----------- | ---------------- |
-| Depth       | `DEPTH_SAMPLING` |
-| TA          | `ALKALI`         |
-| pH          | `PH_TOT`         |
-| Temperature | `CTDTMP`         |
-| Salinity    | `CTDSAL`         |
+- `number`: the template's row number ("Number").
+- `element`: the template's "Metadata element name" for that row, so you can
+  check you are on the right row.
+- `value`: the text to paste into "Your input" on that row.
 
-- `PH_TMP` is not in the portal's data template. Describe it in the template's
-  "Var1" block for an additional variable: abbreviation `PH_TMP`, the
-  temperature at which pH was measured, in decimal C.
+The file holds only the rows ROAP can fill from the run:
+
+| Rows       | What                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------ |
+| 41, 42     | First and last day of measurement (`DATE_UTC`), as YYYY-MM-DD                                                |
+| 43, 44     | Site longitude and latitude, when every row has the same position                                            |
+| 45 to 48   | Easternmost and westernmost longitude, northernmost and southernmost latitude, when positions differ         |
+| 59         | Cruise ID: the distinct `MOORING_NAME` values, joined with `; `                                              |
+| 64, 65     | Depth: column `DEPTH_SAMPLING`, unit `m`                                                                     |
+| 86 to 96   | TA: column `ALKALI`, unit, measured, flag column and flag scheme                                             |
+| 112 to 122 | pH: column `PH_TOT`, total scale, flag column, flag scheme, and the temperature of measurement from `PH_TMP` |
+| 201 to 209 | Temperature: column `CTDTMP`, unit, flag column and flag scheme                                              |
+| 214 to 222 | Salinity: column `CTDSAL`, unit, flag column and flag scheme                                                 |
+| 227 to 230 | Var1: column `PH_TMP`, its full name and unit                                                                |
+
+A row is left out when the run has nothing for it: for example, the TA rows when
+no row has a TA value. Numbers are rounded to 6 decimal places. The flag scheme
+text describes ROAP's flags (see
+[Rules the file follows](#rules-the-file-follows)).
+
+Open the template, find each `number` in its "Number" column and paste the
+`value` into "Your input". Everything else in the template is for your lab to
+fill in. The values file doesn't replace the template: the portal wants the
+template, filled in.
+
+- `PH_TMP` is not in the portal's data template. The values file describes it in
+  the template's "Var1" block for an additional variable: abbreviation `PH_TMP`,
+  the temperature at which pH was measured, in decimal C.
 - `MOORING_NAME` holds your cruise ID.
 - `CTDTMP` and `CTDSAL` are the template's names. They are used whatever
   instrument measured temperature and salinity, so name your instrument in the
   metadata sheet.
+- **Check rows 45 and 46 when you paste.** In the IOC template, row 45 is
+  labelled easternmost and row 46 westernmost, but the template's help text for
+  the same two entries (12.3 and 12.4) describes them the other way round. The
+  values file follows the row labels: the largest longitude goes in row 45.
+- A transect that crosses the antimeridian (longitude 180) gets the wrong
+  easternmost and westernmost longitudes, because they are a plain largest and
+  smallest value.
 
 ## REVIEW and FAIL rows are included
 
@@ -152,6 +192,7 @@ first draft upload will.
 
 ## What is not done
 
-- The metadata sheet. You fill it in by hand (step 4).
+- The metadata sheet. ROAP writes the values it knows (`--metadata-values`); you
+  paste them into the IOC template and fill in the rest by hand (step 4).
 - A NetCDF file. That is tracked in
   [#147](https://github.com/uw-ssec/roap/issues/147).
