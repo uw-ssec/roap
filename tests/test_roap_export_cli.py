@@ -387,6 +387,21 @@ def test_out_and_metadata_values_naming_the_same_file_is_an_error(tmp_path) -> N
     assert not out.exists()
 
 
+def test_metadata_values_may_not_name_the_qc_flag_export(tmp_path) -> None:
+    root = _output_root(tmp_path, _row())
+    source = root / EXPORT_CSV
+    before = source.read_bytes()
+    out = tmp_path / "sdg.xlsx"
+    result = _export(root, "--out", out, "--metadata-values", source, "--overwrite")
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.splitlines() == [
+        f"Error: --metadata-values names the QC-flag export this command reads: {source}"
+    ]
+    assert source.read_bytes() == before
+    assert not out.exists()
+
+
 def test_metadata_values_write_failure_is_reported(tmp_path) -> None:
     root = _output_root(tmp_path, _row())
     out = tmp_path / "sdg.xlsx"

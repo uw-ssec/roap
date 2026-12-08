@@ -151,6 +151,8 @@ def export(
     if metadata_values is not None and metadata_values.resolve() == out.resolve():
         fail(f"--out and --metadata-values name the same file: {out}")
     csv = output_root / _STAGES["08"][1] / "data" / "analysis_ready_export.csv"
+    if metadata_values is not None and metadata_values.resolve() == csv.resolve():
+        fail(f"--metadata-values names the QC-flag export this command reads: {metadata_values}")
     if not csv.is_file():
         fail(f"QC-flag export not found: {csv}. `roap run` writes it; give the OUTPUT_ROOT of a finished run.")
     for path in (out, metadata_values):

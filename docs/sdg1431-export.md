@@ -38,8 +38,9 @@ writes the data sheet.
    checks both output files before it writes either. `--metadata-values` is
    optional; it writes the CSV file described in
    [Filling in the metadata sheet](#filling-in-the-metadata-sheet), after the
-   data sheet. If that second write fails, the command stops with an error, but
-   the data sheet it has already written stays.
+   data sheet, and refuses to write it over the QC-flag export it reads. If that
+   second write fails, the command stops with an error, but the data sheet it
+   has already written stays.
 
 3. Read the summary the command prints. It gives the number of rows, the Stage 4
    verdicts (PASS, REVIEW, FAIL) of those rows, how many TA (`ALKALI`) and pH
