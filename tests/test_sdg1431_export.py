@@ -577,6 +577,25 @@ def test_ph_temperature_single_value():
     assert values[122] == "25 C"
 
 
+def test_ph_temperature_ignores_rows_without_a_ph_value():
+    values = _metadata(
+        _row(temperature_measurement_c=25.0),
+        _row(ph_best=-999, temperature_measurement_c=10.0),
+        _row(ph_best_source="ph_calculated", temperature_measurement_c=12.0),
+    )
+    assert values[122] == "25 C"
+
+
+def test_ph_temperature_left_out_when_no_ph_row_has_one():
+    values = _metadata(
+        _row(temperature_measurement_c=-999),
+        _row(ph_best_source="ph_calculated", temperature_measurement_c=10.0),
+    )
+    assert 122 not in values
+    assert values[112] == "PH_TOT"
+    assert values[227] == "PH_TMP"
+
+
 def test_ph_temperature_range():
     values = _metadata(_row(temperature_measurement_c=20.5), _row(temperature_measurement_c=25.0))
     assert values[122] == "20.5 to 25 C (per sample in column PH_TMP)"

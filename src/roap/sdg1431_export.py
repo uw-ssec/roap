@@ -313,8 +313,10 @@ def build_sdg1431_metadata(sheet: pd.DataFrame) -> pd.DataFrame:
     - Per variable (Depth, TA, pH, Temperature, Salinity and ``PH_TMP`` as Var1):
       its column name, unit, flag column name and ``FLAG_SCHEME_TEXT``, as
       ``_VARIABLE_BLOCKS`` lists, and for pH the measurement temperature from
-      ``PH_TMP`` (one value, or the range). A block is left out when its
-      column has no value; the same for the date, position and cruise rows.
+      ``PH_TMP`` on the rows with a ``PH_TOT`` value only (one value, or the
+      range; left out when none of those rows has one). A block is left out
+      when its column has no value; the same for the date, position and
+      cruise rows.
 
     Numbers are rounded to 6 decimal places and written in fixed-point
     notation, without trailing zeros, a trailing decimal point, a thousands
@@ -344,7 +346,7 @@ def build_sdg1431_metadata(sheet: pd.DataFrame) -> pd.DataFrame:
     if not cruises.empty:
         values[59] = "; ".join(dict.fromkeys(cruises))
 
-    ph_temps = sheet["PH_TMP"].dropna().map(_plain)
+    ph_temps = sheet.loc[sheet["PH_TOT"].notna(), "PH_TMP"].dropna()
     for column, block in _VARIABLE_BLOCKS.items():
         if sheet[column].isna().all():
             continue
@@ -360,10 +362,10 @@ def build_sdg1431_metadata(sheet: pd.DataFrame) -> pd.DataFrame:
             elif fill is _PH_TEMPERATURE:
                 if ph_temps.empty:
                     continue
-                low = _plain(sheet["PH_TMP"].min())
-                high = _plain(sheet["PH_TMP"].max())
+                low = _plain(ph_temps.min())
+                high = _plain(ph_temps.max())
                 values[number] = (
-                    f"{low} C" if ph_temps.nunique() == 1
+                    f"{low} C" if ph_temps.map(_plain).nunique() == 1
                     else f"{low} to {high} C (per sample in column PH_TMP)"
                 )
             else:
