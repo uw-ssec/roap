@@ -18,10 +18,9 @@ writes a run bundle you can verify later.
   `roap` library and CLI, but not the notebooks or runner. Each merge to `main`
   publishes a dev build to [TestPyPI](https://test.pypi.org/p/roap), and a
   GitHub Release publishes to PyPI.
-- **Not done yet:** `roap validate` is a stub that only reads the workbook
-  ([#19](https://github.com/uw-ssec/roap/issues/19)). GOA-ON export isn't
-  implemented. A single in-process engine behind the CLI, GUI and shell is
-  tracked in [#43](https://github.com/uw-ssec/roap/issues/43).
+- **Not done yet:** GOA-ON export isn't implemented. A single in-process engine
+  behind the CLI, GUI and shell is tracked in
+  [#43](https://github.com/uw-ssec/roap/issues/43).
 
 ## Quickstart
 
@@ -165,9 +164,10 @@ Matching these counts, and a clean `roap verify-bundle`, shows the pipeline ran
 and its outputs are intact. It does not show the results are scientifically
 correct for your data. When trying a real lab workbook, compare units, reference
 values, verdicts and carbonate outputs against your own manual QC and
-independently checked chemistry. `roap validate` can't do this yet: it only
-reads the first sheet and reports `status: stub`, so an exit code of 0 doesn't
-mean the workbook passed validation.
+independently checked chemistry. `roap validate` can't do this either: it checks
+a workbook and its configs before a run (an error is what `roap run` would stop
+on, a warning what it completes with but flags or gets wrong), not whether the
+results are correct.
 
 ## Troubleshooting
 
