@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import re
 import subprocess
 from pathlib import Path
@@ -279,3 +280,134 @@ def test_end_to_end_on_the_example_workbook(example_run, tmp_path) -> None:
         REVIEW_FAIL_LINE.format(n=4),
     ]
     assert len(_data_rows(out)) == 20
+
+
+# =============================================================================
+# --metadata-values
+# =============================================================================
+
+
+def _meta_rows(path: Path) -> list[list[str]]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.reader(handle))
+
+
+def test_help_lists_metadata_values() -> None:
+    result = _export("--help")
+    assert result.returncode == 0
+    assert "--metadata-values" in ANSI.sub("", result.stdout)
+
+
+def test_metadata_values_are_written_after_the_sheet(tmp_path) -> None:
+    root = _output_root(tmp_path, _row(cruise_id="Café-1"))
+    out = tmp_path / "sdg.xlsx"
+    meta = tmp_path / "meta.csv"
+    result = _export(root, "--out", out, "--metadata-values", meta)
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ""
+    assert result.stdout.splitlines() == [
+        f"Wrote 1 rows to {out}",
+        "  Stage 4 verdicts : 1 PASS, 0 REVIEW, 0 FAIL",
+        "  ALKALI values    : 1 of 1 rows",
+        "  PH_TOT values    : 1 of 1 rows",
+        f"  Metadata values  : 28 written to {meta}",
+    ]
+    assert len(_data_rows(out)) == 1
+    rows = _meta_rows(meta)
+    assert rows[0] == ["number", "element", "value"]
+    assert len(rows) == 29
+    by_number = {int(number): (element, value) for number, element, value in rows[1:]}
+    assert by_number[59] == ("Cruise ID", "Café-1")
+    assert by_number[41] == (
+        "First day of measurement included in data file (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)",
+        "2024-03-01",
+    )
+    assert by_number[43][1] == "0.5"
+    assert by_number[65] == ("Depth: Variable unit", "m")
+
+
+def test_metadata_values_must_end_in_csv(tmp_path) -> None:
+    root = _output_root(tmp_path, _row())
+    out = tmp_path / "sdg.xlsx"
+    meta = tmp_path / "meta.xlsx"
+    result = _export(root, "--out", out, "--metadata-values", meta)
+    assert result.returncode == 2
+    assert ".csv" in ANSI.sub("", result.stderr)
+    assert not out.exists()
+    assert not meta.exists()
+
+
+def test_existing_metadata_values_need_overwrite(tmp_path) -> None:
+    root = _output_root(tmp_path, _row())
+    out = tmp_path / "sdg.xlsx"
+    meta = tmp_path / "meta.csv"
+    meta.write_bytes(b"keep me")
+    result = _export(root, "--out", out, "--metadata-values", meta)
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.splitlines() == [
+        f"Error: {meta} already exists; pass --overwrite to replace it"
+    ]
+    assert meta.read_bytes() == b"keep me"
+    assert not out.exists()
+
+    result = _export(root, "--out", out, "--metadata-values", meta, "--overwrite")
+    assert result.returncode == 0, result.stderr
+    assert _meta_rows(meta)[0] == ["number", "element", "value"]
+
+
+def test_existing_out_refusal_writes_no_metadata_values(tmp_path) -> None:
+    root = _output_root(tmp_path, _row())
+    out = tmp_path / "sdg.xlsx"
+    out.write_bytes(b"keep me")
+    meta = tmp_path / "meta.csv"
+    result = _export(root, "--out", out, "--metadata-values", meta)
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        f"Error: {out} already exists; pass --overwrite to replace it"
+    ]
+    assert out.read_bytes() == b"keep me"
+    assert not meta.exists()
+
+
+def test_out_and_metadata_values_naming_the_same_file_is_an_error(tmp_path) -> None:
+    root = _output_root(tmp_path, _row())
+    out = tmp_path / "sdg.xlsx"
+    meta = tmp_path / "meta.csv"
+    meta.symlink_to(out)
+    result = _export(root, "--out", out, "--metadata-values", meta, "--overwrite")
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.splitlines() == [
+        f"Error: --out and --metadata-values name the same file: {out}"
+    ]
+    assert not out.exists()
+
+
+def test_metadata_values_write_failure_is_reported(tmp_path) -> None:
+    root = _output_root(tmp_path, _row())
+    out = tmp_path / "sdg.xlsx"
+    meta = tmp_path / "nodir" / "meta.csv"
+    result = _export(root, "--out", out, "--metadata-values", meta)
+    assert result.returncode == 1
+    assert result.stdout == ""
+    lines = result.stderr.splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith(f"Error: could not write {meta}: ")
+    assert "Traceback" not in result.stderr
+    assert not meta.parent.exists()
+    # The data sheet was written first and stays.
+    assert len(_data_rows(out)) == 1
+
+
+def test_end_to_end_metadata_values_on_the_example_workbook(example_run, tmp_path) -> None:
+    out = tmp_path / "sdg.xlsx"
+    meta = tmp_path / "meta.csv"
+    result = _export(example_run, "--out", out, "--metadata-values", meta)
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    assert lines[4] == f"  Metadata values  : 30 written to {meta}"
+    assert lines[5] == REVIEW_FAIL_LINE.format(n=4)
+    rows = _meta_rows(meta)
+    assert len(rows) == 31
+    assert [row[0] for row in rows[1:8]] == ["41", "42", "45", "46", "47", "48", "59"]
