@@ -233,6 +233,30 @@ def test_zero_rows_is_an_error(tmp_path) -> None:
     assert not out.exists()
 
 
+def test_empty_export_file_is_an_error(tmp_path) -> None:
+    root = tmp_path / "out"
+    csv = root / EXPORT_CSV
+    csv.parent.mkdir(parents=True)
+    csv.write_bytes(b"")
+    out = tmp_path / "sdg.xlsx"
+    result = _export(root, "--out", out)
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [f"Error: {csv} has no rows to export"]
+    assert not out.exists()
+
+
+def test_write_failure_is_reported(tmp_path) -> None:
+    root = _output_root(tmp_path, _row())
+    out = tmp_path / "nodir" / "sdg.xlsx"
+    result = _export(root, "--out", out)
+    assert result.returncode == 1
+    lines = result.stderr.splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith(f"Error: could not write {out}: ")
+    assert "Traceback" not in result.stderr
+    assert not out.parent.exists()
+
+
 @pytest.fixture(scope="module")
 def example_run(tmp_path_factory) -> Path:
     """The example workbook run through the whole pipeline, in process."""

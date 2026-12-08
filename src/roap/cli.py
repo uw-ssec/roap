@@ -141,7 +141,10 @@ def export(
         fail(f"{out} already exists; pass --overwrite to replace it")
 
     # All text, so a cruise ID like 007 or NA reaches the sheet unchanged.
-    frame = pd.read_csv(csv, dtype=str, keep_default_na=False)
+    try:
+        frame = pd.read_csv(csv, dtype=str, keep_default_na=False)
+    except pd.errors.EmptyDataError:
+        frame = pd.DataFrame()
     if frame.empty:
         fail(f"{csv} has no rows to export")
     if "analysis_audit_status" not in frame.columns:
@@ -150,7 +153,10 @@ def export(
         sheet = build_sdg1431_sheet(frame)
     except ValueError as exc:
         fail(str(exc))
-    write_sdg1431_xlsx(sheet, out, overwrite=overwrite)
+    try:
+        write_sdg1431_xlsx(sheet, out, overwrite=overwrite)
+    except OSError as exc:
+        fail(f"could not write {out}: {exc.strerror or exc}")
 
     rows = len(sheet)
     verdicts = frame["analysis_audit_status"].str.strip().value_counts()
