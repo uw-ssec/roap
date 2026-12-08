@@ -51,6 +51,7 @@ test = { cmd = "pytest -q", description = "Run the test suite" }
 pre-commit-all = { cmd = "pre-commit run --all-files", description = "Run all pre-commit checks" }
 validate = { cmd = "roap validate", description = "Check an input Excel workbook before a run; exits 1 on an error `roap run` would stop on" }
 verify-bundle = { cmd = "roap verify-bundle", description = "Verify run bundle integrity" }
+manual-regression = { cmd = "python tools/manual_regression.py", description = "Pre-release check of Stage 4 verdicts on a local workbook (docs/manual-regression.md)" }
 
 # GitHub CLI feature for interacting with GitHub from the command line
 [feature.gh-cli.dependencies]
