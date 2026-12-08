@@ -12,10 +12,12 @@ their own machine.
 
 - A Pixi install of this repository at the commit you are about to release
   (`pixi install --locked`).
-- The April 2026 workbook, referred to in this repository as `oa_data_apr.xlsx`,
-  in a folder **outside the repository**. The check writes its output next to
-  the workbook, so keeping the workbook outside the repository keeps the
-  unpublished output out of it as well.
+- The April 2026 workbook, stored as `oa_data_apr_provenance.xlsx`, in a folder
+  **outside the repository**. By default the check writes its output next to the
+  workbook, so keeping the workbook outside the repository keeps the unpublished
+  output out of it as well. If that folder is shared or cloud-synced, point
+  `--output-root` to a local folder outside the repository instead, so the Stage
+  outputs, which contain the unpublished data, are not synced.
 - The shipped configs in `configs/`. `configs/02_ta_ph_qc.yaml` was written for
   this workbook (`ph_observed` as the pH column, `tris` as the Standard Tag
   prefix), and `configs/08_stage4.yaml` turns on the Stage 4 carbonate
@@ -23,18 +25,26 @@ their own machine.
 - Carbonate provenance in the workbook. Since #131, Stage 4 gives FAIL to every
   row that has calculated carbonate values but no value in `carbonate_solver`,
   `carbon_input_pair_used`, `carbonate_constants`, `carbonate_ph_scale` or
-  `carbonate_output_temperature`. `tools/stamp_carbonate_provenance.py` writes
-  all five. Run it in its default mode, which writes a new
-  `<name>_provenance.xlsx` next to the workbook and leaves the original
-  untouched. Do not use `--in-place`: it refuses a workbook with more than one
-  sheet, before writing anything, so the default mode is the only one that works
-  on a workbook with several sheets (#135).
+  `carbonate_output_temperature`. The stored `oa_data_apr_provenance.xlsx`
+  already carries all five on its Sample rows, so it needs no stamping. Only a
+  workbook that lacks these columns needs `tools/stamp_carbonate_provenance.py`,
+  which writes all five. Its values are fixed and describe how the April 2026
+  dataset was computed, so it is only for an unstamped copy of that dataset. Run
+  it in its default mode, which writes a new `<name>_provenance.xlsx` next to
+  the workbook and leaves the original untouched, and run the check on that new
+  file. Do not use `--in-place`: it refuses a workbook with more than one sheet,
+  before writing anything, so the default mode is the only one that works on a
+  workbook with several sheets (#135).
+
+  ```bash
+  pixi run python tools/stamp_carbonate_provenance.py /path/outside/repo/<name>.xlsx
+  ```
 
 ## Steps
 
 Use absolute paths: `pixi run` runs from the repository root, so a relative path
 is read from there. The commands below assume the workbook is at
-`/path/outside/repo/oa_data_apr.xlsx`.
+`/path/outside/repo/oa_data_apr_provenance.xlsx`.
 
 1. Check out the release commit and install it.
 
@@ -43,15 +53,7 @@ is read from there. The commands below assume the workbook is at
    pixi install --locked
    ```
 
-2. Stamp the carbonate provenance (default mode, never `--in-place`).
-
-   ```bash
-   pixi run python tools/stamp_carbonate_provenance.py /path/outside/repo/oa_data_apr.xlsx
-   ```
-
-   This writes `/path/outside/repo/oa_data_apr_provenance.xlsx`.
-
-3. Run the check on the stamped workbook.
+2. Run the check on the workbook.
 
    ```bash
    pixi run manual-regression /path/outside/repo/oa_data_apr_provenance.xlsx
@@ -62,7 +64,8 @@ is read from there. The commands below assume the workbook is at
    folder `/path/outside/repo/manual_regression_<UTC time>/`. Options:
    `--config-dir` for another config folder, `--output-root` for another output
    folder, and `--expect PASS REVIEW FAIL` for other expected counts (default
-   `22 16 0`).
+   `22 16 0`). When the workbook is in a shared or cloud-synced folder, add
+   `--output-root /path/to/local/folder`, a local folder outside the repository.
 
 ## What the output looks like
 
