@@ -7,8 +7,11 @@ portal's data sheet: a subset of the columns of its ``Example
 Template_discrete`` sheet, one row per Sample row, measured values only, pH on
 the total scale only, and a blank cell for every missing value (the portal
 defines no missing-value code). ``write_sdg1431_xlsx`` writes it as an Excel
-sheet with the cell types the portal's upload rules ask for. No Stage calls
-this module.
+sheet with the cell types the portal's upload rules ask for.
+``build_sdg1431_metadata`` gives the values of the portal's metadata sheet that
+the data sheet itself settles (dates, positions, cruise IDs, column names,
+units, flag scheme), for the user to paste into the IOC metadata template. No
+Stage calls this module.
 """
 
 from __future__ import annotations
@@ -21,9 +24,12 @@ import pandas as pd
 
 __all__ = [
     "COLUMN_MAP",
+    "FLAG_SCHEME_TEXT",
     "MEASURED_PH_SOURCES",
     "MEASURED_TA_SOURCES",
+    "METADATA_ELEMENTS",
     "UNITS",
+    "build_sdg1431_metadata",
     "build_sdg1431_sheet",
     "write_sdg1431_xlsx",
 ]
@@ -86,6 +92,78 @@ MEASURED_PH_SOURCES: frozenset[str] = frozenset({
     "pH",
     "ph",
 })
+
+# The rows of the IOC metadata template (v1) that build_sdg1431_metadata may
+# fill: template row number -> the template's element name, verbatim.
+METADATA_ELEMENTS: dict[int, str] = {
+    41: "First day of measurement included in data file (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)",
+    42: "Last day of measurement included in data file (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)",
+    43: "Site specific measurement longitude",
+    44: "Site specific measurement latitude",
+    45: "Transect measurement longitude easternmost",
+    46: "Transect measurement longitude westernmost",
+    47: "Transect measurement latitude northernmost",
+    48: "Transect measurement latitude southernmost",
+    59: "Cruise ID",
+    64: "Depth: Variable abbreviation in data files",
+    65: "Depth: Variable unit",
+    86: "TA: Variable abbreviation in data files",
+    88: "TA: Variable unit",
+    90: "TA: Measured or calculated",
+    95: "TA: Abbreviation of data quality flag scheme",
+    96: "TA: Data quality flag scheme",
+    112: "pH: Variable abbreviation in data files",
+    117: "pH: pH scale",
+    119: "pH: Abbreviation of data quality flag scheme",
+    120: "pH: Data quality flag scheme",
+    122: "pH: Temperature of measurement",
+    201: "Temperature: Variable abbreviation in data files",
+    203: "Temperature: Variable unit",
+    208: "Temperature: Abbreviation of data quality flag scheme",
+    209: "Temperature: Data quality flag scheme",
+    214: "Salinity: Variable abbreviation in data files",
+    216: "Salinity: Variable unit",
+    221: "Salinity: Abbreviation of data quality flag scheme",
+    222: "Salinity: Data quality flag scheme",
+    227: "Var1: Variable abbreviation in data files",
+    228: "Var1: Full variable name",
+    230: "Var1: Variable unit",
+}
+
+# What the FLAG columns' values mean (roap.qc_flag_export), for the template's
+# "Data quality flag scheme" rows.
+FLAG_SCHEME_TEXT = (
+    "ROAP flags after Jiang et al. (2021) Table 2: "
+    "1 not evaluated (the range check did not run on this variable), "
+    "2 acceptable (the range check ran and no check fired), "
+    "3 questionable (a check that sets the row to REVIEW fired), "
+    "4 known bad (a check that sets the row to FAIL fired), "
+    "9 missing."
+)
+
+# Markers in _VARIABLE_BLOCKS for values looked up from the column itself.
+_ABBREVIATION = object()  # the data-sheet column name
+_UNIT = object()  # its unit text
+_FLAG_NAME = object()  # the name of its FLAG column
+_FLAG_SCHEME = object()  # FLAG_SCHEME_TEXT
+_PH_TEMPERATURE = object()  # the PH_TMP value or range
+
+# Per data-sheet column, the template rows its block fills. A block is left out
+# when its column has no value.
+_VARIABLE_BLOCKS: dict[str, dict[int, object]] = {
+    "DEPTH_SAMPLING": {64: _ABBREVIATION, 65: _UNIT},
+    "ALKALI": {86: _ABBREVIATION, 88: _UNIT, 90: "Measured", 95: _FLAG_NAME, 96: _FLAG_SCHEME},
+    "PH_TOT": {
+        112: _ABBREVIATION, 117: _UNIT, 119: _FLAG_NAME, 120: _FLAG_SCHEME, 122: _PH_TEMPERATURE
+    },
+    "CTDTMP": {201: _ABBREVIATION, 203: _UNIT, 208: _FLAG_NAME, 209: _FLAG_SCHEME},
+    "CTDSAL": {214: _ABBREVIATION, 216: _UNIT, 221: _FLAG_NAME, 222: _FLAG_SCHEME},
+    "PH_TMP": {227: _ABBREVIATION, 228: "Temperature at which pH was measured", 230: _UNIT},
+}
+# The template's unit list for depth offers cm and m, so the metadata says m
+# where the data sheet's unit row says meters (UNITS). The only unit that differs.
+_METADATA_UNITS: dict[str, str] = {**UNITS, "DEPTH_SAMPLING": "m"}
+_METADATA_DECIMALS = 6
 
 _TOTAL_SCALE = "total"
 _MISSING = -999
@@ -209,3 +287,91 @@ def write_sdg1431_xlsx(sheet: pd.DataFrame, path: Path, *, overwrite: bool = Fal
             for row in range(3, ws.max_row + 1):
                 ws.cell(row, col).number_format = number_format
     workbook.save(path)
+
+
+def _plain(value: float) -> str:
+    """``value`` rounded to 6 decimals, without trailing zeros or a minus zero."""
+    text = f"{value:.{_METADATA_DECIMALS}f}".rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text
+
+
+def build_sdg1431_metadata(sheet: pd.DataFrame) -> pd.DataFrame:
+    """The metadata-sheet values that ``sheet`` (from ``build_sdg1431_sheet``) settles.
+
+    Returns columns ``number`` (the IOC metadata template's row number),
+    ``element`` (its element name, from ``METADATA_ELEMENTS``) and ``value``
+    (text), sorted by ``number``, with only the rows that can be filled:
+
+    - 41, 42: the first and last ``DATE_UTC``, as YYYY-MM-DD.
+    - 43, 44: the longitude and latitude, when every row with both has the same
+      position; otherwise 45 to 48: the largest and smallest ``LONGITUDE``
+      (easternmost, westernmost) and ``LATITUDE`` (northernmost, southernmost).
+      A row with only one of the two is not a position. A plain min and max is
+      wrong for a transect that crosses the antimeridian; that is not handled.
+    - 59: the distinct ``MOORING_NAME`` values, in order of first appearance,
+      joined with "; ".
+    - Per variable (Depth, TA, pH, Temperature, Salinity and ``PH_TMP`` as Var1):
+      its column name, unit, flag column name and ``FLAG_SCHEME_TEXT``, as
+      ``_VARIABLE_BLOCKS`` lists, and for pH the measurement temperature from
+      ``PH_TMP`` (one value, or the range). A block is left out when its
+      column has no value; the same for the date, position and cruise rows.
+
+    Numbers are rounded to 6 decimal places and written in fixed-point
+    notation, without trailing zeros, a trailing decimal point, a thousands
+    separator or a minus sign on zero: 5.500000001 is "5.5", 25.0 is "25".
+    Positions are compared after that rounding. ``sheet`` is not changed.
+    """
+    values: dict[int, str] = {}
+
+    dates = sheet["DATE_UTC"].dropna()
+    if not dates.empty:
+        values[41] = min(dates).isoformat()
+        values[42] = max(dates).isoformat()
+
+    positions = sheet[["LONGITUDE", "LATITUDE"]].dropna()
+    if not positions.empty:
+        lon = positions["LONGITUDE"].map(_plain)
+        lat = positions["LATITUDE"].map(_plain)
+        if lon.nunique() == 1 and lat.nunique() == 1:
+            values[43], values[44] = lon.iloc[0], lat.iloc[0]
+        else:
+            values[45] = _plain(positions["LONGITUDE"].max())
+            values[46] = _plain(positions["LONGITUDE"].min())
+            values[47] = _plain(positions["LATITUDE"].max())
+            values[48] = _plain(positions["LATITUDE"].min())
+
+    cruises = sheet["MOORING_NAME"].dropna()
+    if not cruises.empty:
+        values[59] = "; ".join(dict.fromkeys(cruises))
+
+    ph_temps = sheet["PH_TMP"].dropna().map(_plain)
+    for column, block in _VARIABLE_BLOCKS.items():
+        if sheet[column].isna().all():
+            continue
+        for number, fill in block.items():
+            if fill is _ABBREVIATION:
+                values[number] = column
+            elif fill is _UNIT:
+                values[number] = _METADATA_UNITS[column]
+            elif fill is _FLAG_NAME:
+                values[number] = column + " FLAG"
+            elif fill is _FLAG_SCHEME:
+                values[number] = FLAG_SCHEME_TEXT
+            elif fill is _PH_TEMPERATURE:
+                if ph_temps.empty:
+                    continue
+                low = _plain(sheet["PH_TMP"].min())
+                high = _plain(sheet["PH_TMP"].max())
+                values[number] = (
+                    f"{low} C" if ph_temps.nunique() == 1
+                    else f"{low} to {high} C (per sample in column PH_TMP)"
+                )
+            else:
+                values[number] = fill
+
+    numbers = sorted(values)
+    return pd.DataFrame({
+        "number": pd.Series(numbers, dtype="int64"),
+        "element": [METADATA_ELEMENTS[n] for n in numbers],
+        "value": [values[n] for n in numbers],
+    })
