@@ -18,11 +18,11 @@ writes a run bundle you can verify later.
   `roap` library and CLI, but not the notebooks or runner. Each merge to `main`
   publishes a dev build to [TestPyPI](https://test.pypi.org/p/roap), and a
   GitHub Release publishes to PyPI.
-- **Not done yet:** `roap export` writes a data sheet for the SDG 14.3.1 Data
-  Portal, where GOA-ON asks for discrete data; no file has been uploaded to the
-  portal yet (see [docs/sdg1431-export.md](docs/sdg1431-export.md)). A single
-  in-process engine behind the CLI, GUI and shell is tracked in
-  [#43](https://github.com/uw-ssec/roap/issues/43).
+- **Not done yet:** the export for GOA-ON (`roap export`, see
+  [docs/sdg1431-export.md](docs/sdg1431-export.md)) hasn't been tested by an
+  upload to the SDG 14.3.1 Data Portal, and it doesn't write the portal's
+  metadata sheet. A single in-process engine behind the CLI, GUI and shell is
+  tracked in [#43](https://github.com/uw-ssec/roap/issues/43).
 
 ## Quickstart
 

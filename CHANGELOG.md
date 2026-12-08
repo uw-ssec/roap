@@ -109,8 +109,7 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   when every sample date is at midnight, and stops on a missing input column or
   a measured pH not on the total scale. `write_sdg1431_xlsx` writes the sheet
   `data` (headers, units in row 2, data from row 3) with real Excel dates and
-  times and refuses to overwrite a file unless asked. No command uses it yet
-  (#20)
+  times and refuses to overwrite a file unless asked (#20)
 - `roap export OUTPUT_ROOT --out FILE.xlsx [--format sdg1431] [--overwrite]`
   writes the SDG 14.3.1 data sheet from a finished run's
   `oa_stage4_outputs/data/analysis_ready_export.csv`, read as text so a cruise

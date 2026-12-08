@@ -88,11 +88,37 @@ The table comes from `COLUMN_MAP` and `UNITS` in `src/roap/sdg1431_export.py`.
   every `-999` in the run's output becomes an empty cell.
 - **`TIME_UTC` is blank when the workbook has dates only.** If every sample date
   is at midnight, the run had no times, and the whole column is left blank.
+- **Dates and times are taken as UTC.** `DATE_UTC` and `TIME_UTC` come from
+  `sample_date`, which the pipeline labels as UTC. The workbook records no time
+  zone, so check that your sample dates and times really are UTC.
 - **Flags are ROAP's own.** The `FLAG` columns hold ROAP's 0 to 9 quality flags,
   after Jiang et al. (2021) Table 2, passed through unchanged. In this file a
   flag is 1 (not evaluated), 2 (range check ran), 3 (a REVIEW check fired on
-  this value), 4 (a FAIL check fired on this value) or 9 (missing). Say in the
-  metadata sheet that the flags follow this scheme.
+  this value), 4 (a FAIL check fired on this value) or 9 (missing, or a TA or pH
+  value left blank because it was not a measured value). Say in the metadata
+  sheet that the flags follow this scheme.
+
+## Filling in the metadata sheet
+
+The IOC metadata template has a row "Variable abbreviation in data files" for
+Depth, TA, pH, Temperature and Salinity. Enter the column names of this file
+there:
+
+| Variable    | Abbreviation     |
+| ----------- | ---------------- |
+| Depth       | `DEPTH_SAMPLING` |
+| TA          | `ALKALI`         |
+| pH          | `PH_TOT`         |
+| Temperature | `CTDTMP`         |
+| Salinity    | `CTDSAL`         |
+
+- `PH_TMP` is not in the portal's data template. Describe it in the template's
+  "Var1" block for an additional variable: abbreviation `PH_TMP`, the
+  temperature at which pH was measured, in decimal C.
+- `MOORING_NAME` holds your cruise ID.
+- `CTDTMP` and `CTDSAL` are the template's names. They are used whatever
+  instrument measured temperature and salinity, so name your instrument in the
+  metadata sheet.
 
 ## REVIEW and FAIL rows are included
 
