@@ -135,7 +135,7 @@ METADATA_ELEMENTS: dict[int, str] = {
 FLAG_SCHEME_TEXT = (
     "ROAP flags after Jiang et al. (2021) Table 2: "
     "1 not evaluated (the range check did not run on this variable), "
-    "2 acceptable (the range check ran and no check fired), "
+    "2 acceptable (the range check ran and no check set 3 or 4), "
     "3 questionable (a check that sets the row to REVIEW fired), "
     "4 known bad (a check that sets the row to FAIL fired), "
     "9 missing."
