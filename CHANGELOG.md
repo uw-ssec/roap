@@ -99,6 +99,18 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   rows, and writes `manual_regression_summary.json` with no sample identifiers
   or measured values. It exits 0 on a match, 1 on a difference and 2 when the
   run cannot finish (#20)
+- `roap.sdg1431_export` turns the Stage 4 QC-flag export into a data sheet for
+  IOC-UNESCO's SDG 14.3.1 Data Portal, where GOA-ON asks for discrete data.
+  `build_sdg1431_sheet` maps cruise, position, date, time, depth, temperature,
+  salinity, TA, pH and the pH measurement temperature, with their flags, to the
+  portal template's columns (`COLUMN_MAP`, units in `UNITS`). It exports no
+  calculated parameter, blanks a TA or pH value whose source is not a measured
+  column (flag 9), writes every `-999` as a blank cell, leaves `TIME_UTC` blank
+  when every sample date is at midnight, and stops on a missing input column or
+  a measured pH not on the total scale. `write_sdg1431_xlsx` writes the sheet
+  `data` (headers, units in row 2, data from row 3) with real Excel dates and
+  times and refuses to overwrite a file unless asked. No command uses it yet
+  (#20)
 
 ### Changed
 
