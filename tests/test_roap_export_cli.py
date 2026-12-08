@@ -374,7 +374,10 @@ def test_out_and_metadata_values_naming_the_same_file_is_an_error(tmp_path) -> N
     root = _output_root(tmp_path, _row())
     out = tmp_path / "sdg.xlsx"
     meta = tmp_path / "meta.csv"
-    meta.symlink_to(out)
+    try:
+        meta.symlink_to(out)
+    except OSError as exc:
+        pytest.skip(f"cannot create a symlink here: {exc}")
     result = _export(root, "--out", out, "--metadata-values", meta, "--overwrite")
     assert result.returncode == 1
     assert result.stdout == ""
