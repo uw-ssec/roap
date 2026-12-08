@@ -379,3 +379,12 @@ def test_write_refuses_to_overwrite(tmp_path, golden_sheet):
     assert path.read_bytes() == b"existing"
     sdg.write_sdg1431_xlsx(golden_sheet, path, overwrite=True)
     assert openpyxl.load_workbook(path).sheetnames == ["data"]
+
+
+def test_text_starting_with_equals_is_stored_as_text_not_formula(tmp_path):
+    sheet = sdg.build_sdg1431_sheet(_frame(_row(cruise_id="=1+1")))
+    path = tmp_path / "sdg.xlsx"
+    sdg.write_sdg1431_xlsx(sheet, path)
+    cell = openpyxl.load_workbook(path)["data"]["A3"]
+    assert cell.value == "=1+1"
+    assert cell.data_type == "s"

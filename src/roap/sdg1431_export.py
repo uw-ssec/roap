@@ -199,6 +199,10 @@ def write_sdg1431_xlsx(sheet: pd.DataFrame, path: Path, *, overwrite: bool = Fal
             else:
                 values.append(float(value))
         ws.append(values)
+        # openpyxl turns text starting with "=" into a formula; keep it text.
+        for cell in ws[ws.max_row]:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
     for name, number_format in (("DATE_UTC", "yyyy-mm-dd"), ("TIME_UTC", "hh:mm:ss")):
         if name in columns:
             col = columns.index(name) + 1
