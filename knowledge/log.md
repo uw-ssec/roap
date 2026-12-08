@@ -1,3 +1,12 @@
+## 2026-12-08
+
+- **Update**: Amended ADR-0001 in `decisions/engineering-decisions.md` section
+  1: no GOA-ON NetCDF template for discrete data exists, so `roap export` writes
+  the SDG 14.3.1 Data Portal's Excel data sheet (decision by Don Setiawan); the
+  NetCDF export stays open as #147 and the lab's confirmation is open in #20.
+  Made `decisions/adrs.md`, `project/open-questions.md` and
+  `references/links.md` consistent with it.
+
 ## 2026-11-05
 
 - **Creation**: Documented `domain/blank-row-role-question.md`, the unanswered

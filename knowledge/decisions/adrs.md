@@ -16,7 +16,7 @@ status: stable
 
 | ID   | Title                                               | Status                      | Date       | Deciders          |
 | ---- | --------------------------------------------------- | --------------------------- | ---------- | ----------------- |
-| 0001 | Queryable Time-Series Layer Scope                   | Accepted (Option C: NetCDF) | 2026-10-09 | Lead, Prof. Adjei |
+| 0001 | Queryable Time-Series Layer Scope                   | Amended 2026-12-08 (see S1) | 2026-10-09 | Lead, Prof. Adjei |
 | 0002 | Cross-Platform CI Before GOA-ON Export              | Proposed                    | 2026-09-29 | Lead              |
 | 0003 | Invariant Test in CI (Not Post-CI)                  | Accepted                    | 2026-09-29 | Lead              |
 | 0004 | Config-Driven Schema Aliases                        | Proposed                    | -          | Lead, Fatou input |
@@ -41,7 +41,11 @@ status: stable
   names, 0-9 QC flags, -999 missing values
 - **ADR-0001**: Queryable layer scope resolved as **Option C - NetCDF (GOA-ON
   template, CF conventions)**, superseding the earlier Option B (File Manifest).
-  See `engineering-decisions.md` S1.
+  See `engineering-decisions.md` S1. _Amended 2026-12-08_ (Don Setiawan): no
+  GOA-ON NetCDF template for discrete data exists, and GOA-ON asks for discrete
+  data to go to the SDG 14.3.1 Data Portal, so `roap export` writes that
+  portal's Excel data sheet; the NetCDF export stays open as #147. The lab's
+  confirmation of this route is still open in #20.
 - **ADR-0010**: Single engine (src/roap/), three doors (CLI, GUI, Notebook) -
   all call same core
 - **ADR-0011**: Each Stage exposes `run(inputs, config) -> StageResult` and
