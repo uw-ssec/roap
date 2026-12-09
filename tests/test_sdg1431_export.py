@@ -388,3 +388,237 @@ def test_text_starting_with_equals_is_stored_as_text_not_formula(tmp_path):
     cell = openpyxl.load_workbook(path)["data"]["A3"]
     assert cell.value == "=1+1"
     assert cell.data_type == "s"
+
+
+# =============================================================================
+# The metadata values
+# =============================================================================
+
+# The IOC metadata template (v1) rows build_sdg1431_metadata may fill, with the
+# template's element names verbatim.
+METADATA_ELEMENTS = {
+    41: "First day of measurement included in data file (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)",
+    42: "Last day of measurement included in data file (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)",
+    43: "Site specific measurement longitude",
+    44: "Site specific measurement latitude",
+    45: "Transect measurement longitude easternmost",
+    46: "Transect measurement longitude westernmost",
+    47: "Transect measurement latitude northernmost",
+    48: "Transect measurement latitude southernmost",
+    59: "Cruise ID",
+    64: "Depth: Variable abbreviation in data files",
+    65: "Depth: Variable unit",
+    86: "TA: Variable abbreviation in data files",
+    88: "TA: Variable unit",
+    90: "TA: Measured or calculated",
+    95: "TA: Abbreviation of data quality flag scheme",
+    96: "TA: Data quality flag scheme",
+    112: "pH: Variable abbreviation in data files",
+    117: "pH: pH scale",
+    119: "pH: Abbreviation of data quality flag scheme",
+    120: "pH: Data quality flag scheme",
+    122: "pH: Temperature of measurement",
+    201: "Temperature: Variable abbreviation in data files",
+    203: "Temperature: Variable unit",
+    208: "Temperature: Abbreviation of data quality flag scheme",
+    209: "Temperature: Data quality flag scheme",
+    214: "Salinity: Variable abbreviation in data files",
+    216: "Salinity: Variable unit",
+    221: "Salinity: Abbreviation of data quality flag scheme",
+    222: "Salinity: Data quality flag scheme",
+    227: "Var1: Variable abbreviation in data files",
+    228: "Var1: Full variable name",
+    230: "Var1: Variable unit",
+}
+# Per data-sheet column, the template rows that need a value in that column.
+BLOCKS = {
+    "DEPTH_SAMPLING": {64, 65},
+    "ALKALI": {86, 88, 90, 95, 96},
+    "PH_TOT": {112, 117, 119, 120, 122},
+    "CTDTMP": {201, 203, 208, 209},
+    "CTDSAL": {214, 216, 221, 222},
+    "PH_TMP": {122, 227, 228, 230},
+}
+SOURCE = {
+    "DEPTH_SAMPLING": "depth_m",
+    "ALKALI": "ta_best_umolkg",
+    "PH_TOT": "ph_best",
+    "CTDTMP": "temperature_insitu_c",
+    "CTDSAL": "salinity",
+    "PH_TMP": "temperature_measurement_c",
+}
+
+
+def _metadata(*rows: dict) -> dict[int, str]:
+    meta = sdg.build_sdg1431_metadata(sdg.build_sdg1431_sheet(_frame(*rows)))
+    return dict(zip(meta["number"], meta["value"], strict=True))
+
+
+def test_metadata_element_table_is_the_template_subset():
+    assert sdg.METADATA_ELEMENTS == METADATA_ELEMENTS
+
+
+def test_metadata_on_the_golden_run(golden_sheet):
+    meta = sdg.build_sdg1431_metadata(golden_sheet)
+    assert list(meta.columns) == ["number", "element", "value"]
+    assert meta["number"].dtype == "int64"
+    assert list(meta["number"]) == sorted(meta["number"])
+    assert list(meta["element"]) == [METADATA_ELEMENTS[n] for n in meta["number"]]
+    scheme = sdg.FLAG_SCHEME_TEXT
+    assert dict(zip(meta["number"], meta["value"], strict=True)) == {
+        41: "2024-03-01",
+        42: "2024-03-20",
+        45: "0.701576",
+        46: "0.548977",
+        47: "5.703098",
+        48: "5.547154",
+        59: "VISS-EX-2024",
+        64: "DEPTH_SAMPLING",
+        65: "m",
+        86: "ALKALI",
+        88: "umol/kg",
+        90: "Measured",
+        95: "ALKALI FLAG",
+        96: scheme,
+        112: "PH_TOT",
+        117: "total scale",
+        119: "PH_TOT FLAG",
+        120: scheme,
+        122: "23.86 to 28.68 C (per sample in column PH_TMP)",
+        201: "CTDTMP",
+        203: "decimal C",
+        208: "CTDTMP FLAG",
+        209: scheme,
+        214: "CTDSAL",
+        216: "PSU",
+        221: "CTDSAL FLAG",
+        222: scheme,
+        227: "PH_TMP",
+        228: "Temperature at which pH was measured",
+        230: "decimal C",
+    }
+
+
+def test_metadata_does_not_change_the_sheet(golden_sheet):
+    before = golden_sheet.copy()
+    sdg.build_sdg1431_metadata(golden_sheet)
+    pd.testing.assert_frame_equal(golden_sheet, before)
+
+
+def test_flag_scheme_text_is_one_plain_ascii_line():
+    text = sdg.FLAG_SCHEME_TEXT
+    assert text.isascii()
+    assert "\n" not in text
+    for flag in ("1 not evaluated", "2 acceptable", "3 questionable", "4 known bad", "9 missing"):
+        assert flag in text
+
+
+def test_one_site_fills_the_site_rows_not_the_transect_rows():
+    values = _metadata(
+        _row(),
+        _row(sample_date="2024-03-02T00:00:00Z", longitude_deg=0.500000001),
+        _row(latitude_deg=-999, longitude_deg=-999),
+        _row(latitude_deg=-999, longitude_deg=99.0),
+    )
+    assert values[43] == "0.5"
+    assert values[44] == "5.5"
+    assert not {45, 46, 47, 48} & set(values)
+
+
+def test_several_positions_fill_the_transect_rows_not_the_site_rows():
+    values = _metadata(
+        _row(latitude_deg=-10.25, longitude_deg=170.0),
+        _row(latitude_deg=12.0, longitude_deg=-3.5),
+        _row(latitude_deg=99.0, longitude_deg=-999),
+    )
+    assert not {43, 44} & set(values)
+    assert (values[45], values[46], values[47], values[48]) == ("170", "-3.5", "12", "-10.25")
+
+
+def test_no_position_no_date_no_cruise_leaves_those_rows_out():
+    values = _metadata(
+        _row(latitude_deg=-999, longitude_deg=-999, sample_date="-999", cruise_id="-999")
+    )
+    assert not {41, 42, 43, 44, 45, 46, 47, 48, 59} & set(values)
+    assert values[86] == "ALKALI"
+
+
+def test_dates_are_the_first_and_last_day():
+    values = _metadata(
+        _row(sample_date="2024-05-02T23:59:00Z"),
+        _row(sample_date="2023-12-31T08:00:00Z"),
+        _row(sample_date="-999"),
+    )
+    assert (values[41], values[42]) == ("2023-12-31", "2024-05-02")
+
+
+def test_cruise_ids_are_distinct_in_order_of_first_appearance():
+    values = _metadata(
+        _row(cruise_id="B-2"),
+        _row(cruise_id="A-1"),
+        _row(cruise_id="-999"),
+        _row(cruise_id="B-2"),
+        _row(cruise_id="007"),
+    )
+    assert values[59] == "B-2; A-1; 007"
+
+
+@pytest.mark.parametrize("column", list(BLOCKS))
+def test_a_variable_with_no_value_leaves_its_block_out(column):
+    values = _metadata(_row(**{SOURCE[column]: -999}), _row(**{SOURCE[column]: ""}))
+    assert not BLOCKS[column] & set(values)
+    for other, numbers in BLOCKS.items():
+        if other != column:
+            assert numbers - BLOCKS[column] <= set(values), other
+
+
+def test_ph_temperature_single_value():
+    values = _metadata(_row(), _row(temperature_measurement_c=25.000000001))
+    assert values[122] == "25 C"
+
+
+def test_ph_temperature_ignores_rows_without_a_ph_value():
+    values = _metadata(
+        _row(temperature_measurement_c=25.0),
+        _row(ph_best=-999, temperature_measurement_c=10.0),
+        _row(ph_best_source="ph_calculated", temperature_measurement_c=12.0),
+    )
+    assert values[122] == "25 C"
+
+
+def test_ph_temperature_left_out_when_no_ph_row_has_one():
+    values = _metadata(
+        _row(temperature_measurement_c=-999),
+        _row(ph_best_source="ph_calculated", temperature_measurement_c=10.0),
+    )
+    assert 122 not in values
+    assert values[112] == "PH_TOT"
+    assert values[227] == "PH_TMP"
+
+
+def test_ph_temperature_range():
+    values = _metadata(_row(temperature_measurement_c=20.5), _row(temperature_measurement_c=25.0))
+    assert values[122] == "20.5 to 25 C (per sample in column PH_TMP)"
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (5.500000001, "5.5"),
+        (5.4999999999, "5.5"),
+        (1234567.0, "1234567"),
+        (25.0, "25"),
+        (0.0000001, "0"),
+        (-0.0000001, "0"),
+        (-3.25, "-3.25"),
+        (5.547154266433813, "5.547154"),
+    ],
+)
+def test_numbers_are_written_plainly(value, text):
+    assert _metadata(_row(longitude_deg=value))[43] == text
+
+
+def test_only_listed_rows_are_ever_filled(golden_sheet):
+    meta = sdg.build_sdg1431_metadata(golden_sheet)
+    assert set(meta["number"]) <= set(METADATA_ELEMENTS)
+    assert 130 not in set(meta["number"])

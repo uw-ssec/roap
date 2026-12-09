@@ -111,6 +111,12 @@ def _xlsx_path(value: Path) -> Path:
     return value
 
 
+def _csv_path(value: Optional[Path]) -> Optional[Path]:
+    if value is not None and value.suffix.lower() != ".csv":
+        raise typer.BadParameter(f"must end in .csv, got {value}")
+    return value
+
+
 @app.command()
 def export(
     output_root: Path = typer.Argument(..., help="The OUTPUT_ROOT given to `roap run`"),
@@ -118,7 +124,15 @@ def export(
     export_format: ExportFormat = typer.Option(
         ExportFormat.sdg1431, "--format", help="Output format: the SDG 14.3.1 Data Portal data sheet"
     ),
-    overwrite: bool = typer.Option(False, "--overwrite", help="Replace OUT if it exists"),
+    overwrite: bool = typer.Option(
+        False, "--overwrite", help="Replace OUT and the --metadata-values file if they exist"
+    ),
+    metadata_values: Optional[Path] = typer.Option(
+        None,
+        "--metadata-values",
+        callback=_csv_path,
+        help="Also write the metadata-sheet values the run settles to this CSV file (.csv)",
+    ),
 ) -> None:
     """Write the SDG 14.3.1 Data Portal data sheet from a finished run.
 
@@ -128,17 +142,22 @@ def export(
     import pandas as pd
 
     from .pipeline import _STAGES
-    from .sdg1431_export import build_sdg1431_sheet, write_sdg1431_xlsx
+    from .sdg1431_export import build_sdg1431_metadata, build_sdg1431_sheet, write_sdg1431_xlsx
 
     def fail(message: str) -> None:
         typer.echo(f"Error: {message}", err=True)
         raise typer.Exit(code=1)
 
+    if metadata_values is not None and metadata_values.resolve() == out.resolve():
+        fail(f"--out and --metadata-values name the same file: {out}")
     csv = output_root / _STAGES["08"][1] / "data" / "analysis_ready_export.csv"
+    if metadata_values is not None and metadata_values.resolve() == csv.resolve():
+        fail(f"--metadata-values names the QC-flag export this command reads: {metadata_values}")
     if not csv.is_file():
         fail(f"QC-flag export not found: {csv}. `roap run` writes it; give the OUTPUT_ROOT of a finished run.")
-    if out.exists() and not overwrite:
-        fail(f"{out} already exists; pass --overwrite to replace it")
+    for path in (out, metadata_values):
+        if path is not None and path.exists() and not overwrite:
+            fail(f"{path} already exists; pass --overwrite to replace it")
 
     # All text, so a cruise ID like 007 or NA reaches the sheet unchanged.
     try:
@@ -157,6 +176,12 @@ def export(
         write_sdg1431_xlsx(sheet, out, overwrite=overwrite)
     except OSError as exc:
         fail(f"could not write {out}: {exc.strerror or exc}")
+    if metadata_values is not None:
+        metadata = build_sdg1431_metadata(sheet)
+        try:
+            metadata.to_csv(metadata_values, index=False, encoding="utf-8")
+        except OSError as exc:
+            fail(f"could not write {metadata_values}: {exc.strerror or exc}")
 
     rows = len(sheet)
     verdicts = frame["analysis_audit_status"].str.strip().value_counts()
@@ -167,6 +192,8 @@ def export(
         written = int(sheet[name].notna().sum())
         note = "" if written == rows else " (the rest are blank: not measured or missing)"
         typer.echo(f"  {name + ' values':<17}: {written} of {rows} rows{note}")
+    if metadata_values is not None:
+        typer.echo(f"  {'Metadata values':<17}: {len(metadata)} written to {metadata_values}")
     flagged = counts["REVIEW"] + counts["FAIL"]
     if flagged:
         typer.echo(
