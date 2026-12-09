@@ -34,4 +34,17 @@ expected outcomes.
 
 ## Access Protocol
 
-[TO BE DOCUMENTED: Location, access credentials, file format, sheet name]
+Documented in `docs/manual-regression.md` since #139 and #140 (2026-12-08). The
+workbook stays outside the repository; `pixi run manual-regression <workbook>`
+runs the pipeline with `configs/` and compares the Stage 4 verdicts with the
+expected counts. Only the summary JSON it writes may be made public.
+
+## Last run
+
+On 2026-12-08 the check was run on `main` at `679688f`: 22 PASS, 16 REVIEW, 0
+FAIL, result MATCH (reported in
+[#20](https://github.com/uw-ssec/roap/issues/20#issuecomment-7528850311)).
+
+The expected counts hold for a run with `configs/`; see
+[run configuration](../project/run-configuration.md). The `release` skill does
+not yet point to the check ([#153](https://github.com/uw-ssec/roap/issues/153)).

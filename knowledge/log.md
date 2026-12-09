@@ -1,3 +1,29 @@
+## 2026-12-09
+
+- **Creation**: Documented concept `decisions/sdg1431-export-design.md` (How
+  roap export builds the SDG 14.3.1 data sheet and metadata values): the design
+  choices of #148, #149 and #150, their reasons and the open points.
+- **Creation**: Documented concept `decisions/preflight-validation-rules.md`
+  (roap validate predicts the run: errors stop it, warnings do not): the rules
+  of #19, the engine facts they rest on and the known limits.
+- **Creation**: Documented concept `project/run-configuration.md` (A run reads
+  configs/ only with --config-dir): which entry point uses which config folder
+  and what the shipped overrides change (#151).
+- **Creation**: Documented concept `project/engineering-pitfalls.md`
+  (Engineering pitfalls found in P3: tests, CI, branches and open engine
+  defects), with the open issues #141 to #146, #152 and #153.
+- **Creation**: Documented concept `project/ai-conductor-workflow.md` (How P3
+  was delivered with an AI conductor and one worker per task).
+- **Update**: Linked `decisions/engineering-decisions.md` to
+  `decisions/sdg1431-export-design.md`.
+- **Update**: `prototype/requested-dataset.md` now points to
+  `docs/manual-regression.md` for the access protocol and records the run of
+  2026-12-08 (MATCH on `main` at `679688f`).
+- **Update**: `project/open-questions.md`: question 3 resolved; added questions
+  11 (lab confirmation of the SDG 14.3.1 export, #20), 12 (CRM Tag naming
+  another batch, #146) and 13 (quickstart and `configs/`, #151).
+- **Update**: `references/links.md` lists the portal's four template documents.
+
 ## 2026-12-08
 
 - **Update**: Amended ADR-0001 in `decisions/engineering-decisions.md` section

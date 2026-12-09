@@ -452,3 +452,6 @@ typos instead of allowlisting. **Decider**: Lead ✅ **Implemented in**:
 - [Portable notebook defaults and live package references](portable-notebook-defaults.md):
   P1 notebook defaults and live-reference cleanup follow the existing package
   rename and shared-engine decisions.
+- [How roap export builds the SDG 14.3.1 data sheet and metadata values](sdg1431-export-design.md):
+  design choices and open points of the SDG 14.3.1 export that the ADR-0001
+  amendment decided on.
