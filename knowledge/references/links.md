@@ -23,6 +23,10 @@ status: stable
 - **SDG 14.3.1 Data Portal** (IOC-UNESCO): https://oa.iode.org - Where GOA-ON
   asks for discrete data to go; target of `roap export` (ADR-0001 amendment,
   2026-12-08)
+  - Data template: https://oceanexpert.org/downloadFile/44711
+  - Metadata template (240 rows): https://oceanexpert.org/downloadFile/44740
+  - Metadata instructions: https://oceanexpert.org/downloadFile/44351
+  - Methodology: https://oceanexpert.org/downloadFile/44514
 - **OA-Africa Network**: https://www.oa-africa.net/ - Regional adoption context
 - **Lueker et al. (2000)**: Equilibrium constants set (opt_k_carbonic=10) -
   project default

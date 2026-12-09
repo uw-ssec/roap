@@ -42,7 +42,7 @@ design is unblocked.
 - v2: Faster, improved usability, but beta **Need**: Confirm default constants
   (opt_k_carbonic=10, opt_pH_scale=1) with Prof. Mahu's group
 
-## 3. Real Dataset Access
+## 3. Real Dataset Access - RESOLVED
 
 **Question**: April 2026 dataset location and access protocol for manual
 regression?
@@ -51,6 +51,10 @@ regression?
 - Unpublished - not in CI
 - Required before every release **Need**: Document exact process in
   docs/manual-regression.md
+
+**Resolved 2026-12-08**: `docs/manual-regression.md` and
+`pixi run manual-regression` (#139, #140). The check matched on `main` at
+`679688f`. See [Requested Dataset](../prototype/requested-dataset.md).
 
 ## 4. GPG Signing
 
@@ -102,3 +106,35 @@ what Tag prefix? **Status**: Deferred on 2026-11-30 (#45 closed, no Blank Row
 role). Until it is answered, a blank with an unrecognised prefix is silently
 treated as a Sample and enters Sample statistics. See
 [Do laboratory blanks need a Row role?](../domain/blank-row-role-question.md).
+
+## 11. Lab Confirmation of the SDG 14.3.1 Export
+
+**Question**: Does the lab agree with how `roap export` builds the SDG 14.3.1
+data sheet and metadata values?
+
+- Six questions to the lab are open in
+  [#20](https://github.com/uw-ssec/roap/issues/20), among them whether a REVIEW
+  or FAIL row should be marked or left out of a submission.
+- No file has been uploaded to the portal. One draft upload by the lab is the
+  remaining requirement of #20.
+
+**Status**: Open since 2026-12-08. The choices made so far are in
+[export design](../decisions/sdg1431-export-design.md).
+
+## 12. CRM Tag That Names Another Batch
+
+**Question**: Should a run stop when a CRM Tag names another batch than the
+configured `CRM_BATCH` (for example `RM220_1` with batch 213)?
+
+**Status**: Open ([#146](https://github.com/uw-ssec/roap/issues/146)). Today the
+run completes and applies the configured batch; `roap validate` warns. See
+[validation rules](../decisions/preflight-validation-rules.md).
+
+## 13. Should the Quickstart Run With configs/?
+
+**Question**: The README quickstart runs without `--config-dir`, so it uses the
+built-in defaults and not the files in `configs/`. Should it pass
+`--config-dir configs`?
+
+**Status**: Open ([#151](https://github.com/uw-ssec/roap/issues/151)). See
+[run configuration](run-configuration.md).

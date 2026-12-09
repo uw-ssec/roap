@@ -20,3 +20,16 @@
   version, real dataset access, GPG signing, PyPI publishing, cross-platform vs
   export, wider codebase, data volume, ADR-0012 domain confirmation, laboratory
   blanks
+
+* [A run reads configs/ only with --config-dir](run-configuration.md) - Without
+  --config-dir a run uses the built-in defaults; the files in configs/ are
+  overrides that change three settings, and only the CRM certified values are
+  found without the option.
+* [Engineering pitfalls found in P3: tests, CI, branches and open engine defects](engineering-pitfalls.md) -
+  Non-obvious behaviour of the test suite, CI, stacked branches, CLI errors and
+  Excel writing that cost time in P3, with the open issues for engine defects
+  found on the way.
+* [How P3 was delivered with an AI conductor and one worker per task](ai-conductor-workflow.md) -
+  One conductor session planned, verified and asked for approvals; each task had
+  its own worker in a git worktree; every report was checked against the code,
+  by hand runs and by a second review tool.

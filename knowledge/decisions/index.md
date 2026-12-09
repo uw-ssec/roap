@@ -32,3 +32,11 @@
 * [GUI and notebooks launch through Pixi, with JupyterLab locked](pixi-launch-and-jupyterlab.md) -
   `pixi run` entry points and a locked `jupyterlab` dependency; no pip or system
   Python in onboarding.
+* [How roap export builds the SDG 14.3.1 data sheet and metadata values](sdg1431-export-design.md) -
+  roap export reads the QC-flag export of a finished run and writes the portal's
+  data sheet plus a CSV of metadata values; it never rewrites the IOC template,
+  and nothing has been uploaded yet.
+* [roap validate predicts the run: errors stop it, warnings do not](preflight-validation-rules.md) -
+  Pre-flight validation reuses the engine's own code; an issue is an error only
+  when roap run would stop on it, rows are Excel row numbers, and only errors
+  change the exit code.
