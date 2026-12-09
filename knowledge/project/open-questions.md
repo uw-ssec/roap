@@ -25,9 +25,12 @@ status: stable
   **Blocks**: P3 export design (GOA-ON structure differs fundamentally)
 
 **Decision**: Neither. Option C, NetCDF export (GOA-ON template, CF
-conventions), was accepted on 2026-10-09. The pipeline output is NetCDF, and
-neither DuckDB nor a plain CSV/manifest will be supported. See ADR-0001 in
-[ADRs](../decisions/adrs.md) and
+conventions), was accepted on 2026-10-09, and neither DuckDB nor a plain
+CSV/manifest will be supported. Amended 2026-12-08 (Don Setiawan): no GOA-ON
+NetCDF template for discrete data exists, so `roap export` writes the SDG 14.3.1
+Data Portal's Excel data sheet, where GOA-ON asks for discrete data to go; the
+NetCDF export stays open as #147, and the lab's confirmation is open in #20. See
+ADR-0001 in [ADRs](../decisions/adrs.md) and
 [Engineering Decisions §1](../decisions/engineering-decisions.md). P3 export
 design is unblocked.
 

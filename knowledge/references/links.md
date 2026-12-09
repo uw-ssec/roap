@@ -20,6 +20,9 @@ status: stable
   engine API
 - **PyCO2SYS v2 Beta**: Evaluate against v1 stability
 - **GOA-ON Data Portal**: https://goa-on.org/ - Export target compatibility
+- **SDG 14.3.1 Data Portal** (IOC-UNESCO): https://oa.iode.org - Where GOA-ON
+  asks for discrete data to go; target of `roap export` (ADR-0001 amendment,
+  2026-12-08)
 - **OA-Africa Network**: https://www.oa-africa.net/ - Regional adoption context
 - **Lueker et al. (2000)**: Equilibrium constants set (opt_k_carbonic=10) -
   project default

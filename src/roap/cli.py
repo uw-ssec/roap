@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from enum import Enum
 from pathlib import Path
 from typing import Optional
 
@@ -98,6 +99,80 @@ def validate(
             typer.echo(line)
     if not report["valid"]:
         raise typer.Exit(code=1)
+
+
+class ExportFormat(str, Enum):
+    sdg1431 = "sdg1431"
+
+
+def _xlsx_path(value: Path) -> Path:
+    if value.suffix.lower() != ".xlsx":
+        raise typer.BadParameter(f"must end in .xlsx, got {value}")
+    return value
+
+
+@app.command()
+def export(
+    output_root: Path = typer.Argument(..., help="The OUTPUT_ROOT given to `roap run`"),
+    out: Path = typer.Option(..., "--out", "-o", callback=_xlsx_path, help="Excel file to write (.xlsx)"),
+    export_format: ExportFormat = typer.Option(
+        ExportFormat.sdg1431, "--format", help="Output format: the SDG 14.3.1 Data Portal data sheet"
+    ),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace OUT if it exists"),
+) -> None:
+    """Write the SDG 14.3.1 Data Portal data sheet from a finished run.
+
+    Reads the Stage 4 QC-flag export under OUTPUT_ROOT and runs no Stage.
+    REVIEW and FAIL rows are included; see docs/sdg1431-export.md.
+    """
+    import pandas as pd
+
+    from .pipeline import _STAGES
+    from .sdg1431_export import build_sdg1431_sheet, write_sdg1431_xlsx
+
+    def fail(message: str) -> None:
+        typer.echo(f"Error: {message}", err=True)
+        raise typer.Exit(code=1)
+
+    csv = output_root / _STAGES["08"][1] / "data" / "analysis_ready_export.csv"
+    if not csv.is_file():
+        fail(f"QC-flag export not found: {csv}. `roap run` writes it; give the OUTPUT_ROOT of a finished run.")
+    if out.exists() and not overwrite:
+        fail(f"{out} already exists; pass --overwrite to replace it")
+
+    # All text, so a cruise ID like 007 or NA reaches the sheet unchanged.
+    try:
+        frame = pd.read_csv(csv, dtype=str, keep_default_na=False)
+    except pd.errors.EmptyDataError:
+        frame = pd.DataFrame()
+    if frame.empty:
+        fail(f"{csv} has no rows to export")
+    if "analysis_audit_status" not in frame.columns:
+        fail("QC-flag export is missing required column(s): analysis_audit_status")
+    try:
+        sheet = build_sdg1431_sheet(frame)
+    except ValueError as exc:
+        fail(str(exc))
+    try:
+        write_sdg1431_xlsx(sheet, out, overwrite=overwrite)
+    except OSError as exc:
+        fail(f"could not write {out}: {exc.strerror or exc}")
+
+    rows = len(sheet)
+    verdicts = frame["analysis_audit_status"].str.strip().value_counts()
+    counts = {name: int(verdicts.get(name, 0)) for name in ("PASS", "REVIEW", "FAIL")}
+    typer.echo(f"Wrote {rows} rows to {out}")
+    typer.echo(f"  Stage 4 verdicts : {counts['PASS']} PASS, {counts['REVIEW']} REVIEW, {counts['FAIL']} FAIL")
+    for name in ("ALKALI", "PH_TOT"):
+        written = int(sheet[name].notna().sum())
+        note = "" if written == rows else " (the rest are blank: not measured or missing)"
+        typer.echo(f"  {name + ' values':<17}: {written} of {rows} rows{note}")
+    flagged = counts["REVIEW"] + counts["FAIL"]
+    if flagged:
+        typer.echo(
+            f"{flagged} REVIEW or FAIL rows are included; the sheet has no verdict column, "
+            "so read docs/sdg1431-export.md before you upload it."
+        )
 
 
 @app.command()

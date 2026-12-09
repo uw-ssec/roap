@@ -39,6 +39,23 @@ immediately. **Supersedes**: Previous Option B decision (File Manifest).
 **Decider**: Lead + Prof. Adjei ✅ **Implemented in**: P3 (Week 10-11),
 `src/roap/export.py` + `roap export` CLI
 
+### Amendment (2026-12-08)
+
+**Finding**: There is no GOA-ON NetCDF template for discrete (bottle) data. The
+GOA-ON Data Portal is an inventory of platforms. GOA-ON asks for discrete data
+to be submitted to IOC-UNESCO's SDG 14.3.1 Data Portal (https://oa.iode.org).
+
+**Decision** (Don Setiawan, 2026-12-08): `roap export` writes that portal's
+Excel data sheet (`src/roap/sdg1431_export.py`). The NetCDF export stays open as
+[#147](https://github.com/uw-ssec/roap/issues/147). Validation in a "GOA-ON
+sandbox" is replaced by tests of the portal's published rules plus one draft
+upload by the lab, because no sandbox exists.
+
+**Open**: The lab has been asked to confirm this route; the questions are open
+in [#20](https://github.com/uw-ssec/roap/issues/20).
+
+**Sources**: https://github.com/uw-ssec/roap/issues/20#issuecomment-7528850311
+
 ---
 
 ## 2. PyCO2SYS Version
