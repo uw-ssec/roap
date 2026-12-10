@@ -6,13 +6,16 @@ reference page links to. No version is shown: it comes from git tags, which
 a shallow checkout does not have.
 """
 
-import typer
+import sys
+from pathlib import Path
+
 from docutils import nodes
 from docutils.statemachine import StringList
-from sphinx.errors import ExtensionError
 from sphinx.util.docutils import SphinxDirective
 from sphinx.util.nodes import nested_parse_with_titles
-from typer.testing import CliRunner
+
+sys.path.insert(0, str(Path(__file__).parent))
+from cli_help import all_help  # noqa: E402
 
 project = "ROAP"
 html_title = "ROAP API reference"
@@ -27,28 +30,6 @@ extensions = [
 napoleon_numpy_docstring = True
 napoleon_google_docstring = False
 
-# Width of the --help text on the CLI page.
-CLI_HELP_WIDTH = 80
-
-
-def cli_help(args: list[str]) -> str:
-    """Return what ``roap <args> --help`` prints, without colour."""
-    from roap.cli import app
-
-    result = CliRunner().invoke(
-        app,
-        [*args, "--help"],
-        prog_name="roap",
-        color=False,
-        terminal_width=CLI_HELP_WIDTH,
-        env={"COLUMNS": str(CLI_HELP_WIDTH), "NO_COLOR": "1", "FORCE_COLOR": None},
-    )
-    if result.exit_code != 0 or "\x1b" in result.output:
-        raise ExtensionError(
-            f"roap {' '.join(args)} --help failed or printed colour codes:\n{result.output}"
-        )
-    return "\n".join(line.rstrip() for line in result.output.strip("\n").splitlines())
-
 
 class RoapCliHelp(SphinxDirective):
     """Insert a section with the ``--help`` text of ``roap`` and of each command.
@@ -58,14 +39,11 @@ class RoapCliHelp(SphinxDirective):
     """
 
     def run(self) -> list[nodes.Node]:
-        from roap.cli import app
-
-        group = typer.main.get_command(app)
         lines: list[str] = []
-        for args in [[], *([name] for name in group.commands)]:
+        for args, text in all_help():
             title = "``" + " ".join(["roap", *args]) + "``"
             lines += [title, "-" * len(title), "", ".. code-block:: text", ""]
-            lines += ["   " + line if line else "" for line in cli_help(args).splitlines()]
+            lines += ["   " + line if line else "" for line in text.splitlines()]
             lines.append("")
         container = nodes.section()
         nested_parse_with_titles(self.state, StringList(lines, source="roap --help"), container)
