@@ -46,5 +46,7 @@ FAIL, result MATCH (reported in
 [#20](https://github.com/uw-ssec/roap/issues/20#issuecomment-7528850311)).
 
 The expected counts hold for a run with `configs/`; see
-[run configuration](../project/run-configuration.md). The `release` skill does
-not yet point to the check ([#153](https://github.com/uw-ssec/roap/issues/153)).
+[run configuration](../project/run-configuration.md). The `release` skill stops
+a release until the check gives `MATCH`, and the summary JSON goes into the
+notes of the GitHub release ([#153](https://github.com/uw-ssec/roap/issues/153),
+#157).

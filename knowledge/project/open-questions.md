@@ -136,5 +136,9 @@ run completes and applies the configured batch; `roap validate` warns. See
 built-in defaults and not the files in `configs/`. Should it pass
 `--config-dir configs`?
 
-**Status**: Open ([#151](https://github.com/uw-ssec/roap/issues/151)). See
-[run configuration](run-configuration.md).
+**Resolved 2026-12-09**: No. The quickstart command stays as it is. The README
+now says that it runs with the built-in defaults, and shows a second command
+with `--config-dir configs` below it
+([#151](https://github.com/uw-ssec/roap/issues/151), #155). Whether a run should
+read `configs/` when the option is absent was not part of #151 and is not
+decided. See [run configuration](run-configuration.md).

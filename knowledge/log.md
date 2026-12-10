@@ -33,6 +33,11 @@
   GitHub URLs. The `project/overview.md` listing in `project/index.md` now holds
   the whole description on one line. `project/engineering-pitfalls.md` records
   the outside-link rule.
+- **Update**: Brought four statements in line with the merged #155 and #157.
+  `project/open-questions.md` question 13 is resolved and
+  `project/run-configuration.md` says the README now states the fact (#151).
+  `project/engineering-pitfalls.md` and `prototype/requested-dataset.md` say the
+  `release` skill now runs the manual regression (#153).
 
 ## 2026-12-08
 
