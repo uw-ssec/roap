@@ -41,7 +41,7 @@ None. The version is derived from today's date.
    - Rename `[Unreleased]` to `[YYYY.0M.MICRO] -- YYYY-MM-DD` (today's date)
    - Add a new empty `[Unreleased]` section above it
    - Don't edit a version in `pyproject.toml` or `pixi.toml`: hatch-vcs reads it
-     from the tag created in step 8
+     from the tag created in step 9
 
 7. Commit the release preparation:
 
@@ -53,19 +53,36 @@ None. The version is derived from today's date.
    See the `commit` skill for the trailer format. Omit it entirely if the
    release was cut without AI assistance.
 
-8. Create the git tag:
+8. Run the manual regression on the commit from step 7, before anything is
+   tagged or pushed:
+
+   - Follow `docs/manual-regression.md` (ADR-0008). Stop here until the check
+     gives `RESULT: MATCH` on this commit.
+   - The check needs an unpublished workbook that is not in this repository. An
+     agent asks the person to run the check, or to give the workbook's location.
+     It never searches for the workbook, and it never skips this step because
+     the workbook is not on the machine.
+   - On `MISMATCH`, or when the pipeline stops, do not tag and do not push.
+     Follow the page's section on what to do when the result differs.
+   - Keep the summary JSON for the release notes in step 12. Publish nothing
+     else from the output folder: the Stage outputs contain the unpublished
+     data.
+   - Before publishing the summary JSON, check that its `config_dir` is not an
+     absolute path from your machine.
+
+9. Create the git tag:
 
    ```bash
    git tag -a vYYYY.0M.MICRO -m "vYYYY.0M.MICRO"
    ```
 
-9. Push the commit and tag:
+10. Push the commit and tag:
 
-   ```bash
-   git push origin main --follow-tags
-   ```
+    ```bash
+    git push origin main --follow-tags
+    ```
 
-10. Build plugin zip assets:
+11. Build plugin zip assets:
 
     - For each directory in `plugins/`, create a zip archive
     - **Zip naming convention:**
@@ -81,7 +98,7 @@ None. The version is derived from today's date.
       ```
     - Exclude unnecessary files from zip: `.DS_Store`, `__pycache__`, `*.pyc`
 
-11. Create a GitHub release with plugin zips as assets:
+12. Create a GitHub release with plugin zips as assets:
 
     ```bash
     gh release create vYYYY.0M.MICRO --title "vYYYY.0M.MICRO" \
@@ -94,6 +111,12 @@ None. The version is derived from today's date.
 
     <list each plugin zip with name and description>
 
+    ## Manual regression
+
+    ~~~json
+    <the summary JSON from step 8>
+    ~~~
+
     **Full Changelog**: <repo compare URL>/compare/vPREVIOUS...vYYYY.0M.MICRO
     EOF
     )" \
@@ -104,9 +127,9 @@ None. The version is derived from today's date.
     uploads the package to PyPI. That job fails unless the tag is
     `vYYYY.0M.MICRO` and the built sdist and wheel carry that version.
 
-12. Clean up zip files from the repo root after successful upload.
+13. Clean up zip files from the repo root after successful upload.
 
-13. Confirm: "Released vYYYY.0M.MICRO — <release URL>"
+14. Confirm: "Released vYYYY.0M.MICRO — <release URL>"
 
 ## Version Guidelines
 
@@ -138,6 +161,8 @@ at build time. Package metadata drops month zero-padding (`2026.09.0` →
 - Must be on `main` branch with no uncommitted changes
 - Must have content in `[Unreleased]` section of CHANGELOG.md
 - Never create a release from a feature branch
+- Never cut a release on `MISMATCH`, on a stopped pipeline, or when the manual
+  regression was not run (`docs/manual-regression.md`)
 - Tag format is always `vYYYY.0M.MICRO` (with `v` prefix, zero-padded month)
 - Ask for confirmation before pushing the tag and creating the release
 - If CHANGELOG.md doesn't exist or has no `[Unreleased]` section, warn and ask

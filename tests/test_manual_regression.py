@@ -148,3 +148,11 @@ def test_pipeline_stop_is_a_clean_error(tmp_path: Path) -> None:
     assert "Config directory not found" in result.stderr
     assert "Traceback" not in result.stderr
     assert not (out / "manual_regression_summary.json").exists()
+
+
+def test_release_skill_runs_the_check_before_the_tag() -> None:
+    """ADR-0008: the release skill sends the releaser to this check before tagging."""
+    skill = (REPO_ROOT / ".agents" / "skills" / "release" / "SKILL.md").read_text(encoding="utf-8")
+
+    assert "docs/manual-regression.md" in skill
+    assert skill.index("docs/manual-regression.md") < skill.index("git tag -a")
