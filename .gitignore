@@ -28,3 +28,6 @@ context-transfer.md
 runs/
 outputs/
 .pytest_runs/
+
+# Jupyter Book build output
+_build/

@@ -127,6 +127,14 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `PH_TMP`. `roap.sdg1431_export.build_sdg1431_metadata` builds them from the
   data sheet; rows the run has nothing for are left out. Both output files are
   checked before either is written. The template itself is not written (#20)
+- Documentation site scaffold built with Jupyter Book 2: `myst.yml` at the
+  repository root lists the pages in `docs/` and `GLOSSARY.md` under five
+  sections (Getting started, Tutorials, How-to guides, Explanation, API
+  reference). A Pixi `docs` environment provides `jupyter-book` (and Node.js
+  below 26, because Node 26.3.1 fails the static HTML export), with the tasks
+  `docs-build` (static HTML into `_build/html`) and `docs-serve` (live preview).
+  `_build/` is git-ignored. The duplicate top-level `pre-commit-all` task is
+  removed, so `pixi run pre-commit-all` stays unambiguous (#61)
 
 ### Changed
 
