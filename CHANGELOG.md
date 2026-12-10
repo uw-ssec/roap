@@ -135,6 +135,11 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `docs-build` (static HTML into `_build/html`) and `docs-serve` (live preview).
   `_build/` is git-ignored. The duplicate top-level `pre-commit-all` task is
   removed, so `pixi run pre-commit-all` stays unambiguous (#61)
+- `.github/workflows/docs.yml` builds the documentation site with
+  `pixi run docs-build` on every pull request against `main`, on Linux, with the
+  Pixi `docs` environment cached. The job fails when the build fails, and also
+  when the build log has a MyST warning (`⚠️`) or error (`⛔️`) line, because
+  `jupyter book build` exits 0 on those. Nothing is deployed yet (#56)
 
 ### Changed
 
