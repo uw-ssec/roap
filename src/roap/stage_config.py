@@ -39,7 +39,7 @@ __all__ = [
 
 VERSION_KEY = "compatible_pipeline_version"
 
-#: Notebook 02's parameter names a Stage QC config may set under `parameters:`.
+#: Notebook 02's parameter names a Stage QC config may set under ``parameters:``.
 #: Kept in step with the notebook's parameters cell by a test.
 QC_PARAMETERS = frozenset(
     {
