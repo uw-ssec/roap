@@ -157,9 +157,10 @@ When the result is `MISMATCH`, or the pipeline stops:
 
 ## Recording the result
 
-Paste the summary JSON into the release issue or pull request. It holds the run
-time, ROAP version, git commit, workbook file name and sha256, config folder
-(relative to the repository, or an absolute path when `--config-dir` points
-outside it), expected and actual counts, the reason-code tally and the result.
-It holds no sample identifiers and no measured values. Paste nothing else from
-the output folder: the Stage outputs contain the unpublished data.
+Paste the summary JSON into the notes of the GitHub release, under
+`## Manual regression`, as the `release` skill says. It holds the run time, ROAP
+version, git commit, workbook file name and sha256, config folder (relative to
+the repository, or an absolute path when `--config-dir` points outside it),
+expected and actual counts, the reason-code tally and the result. It holds no
+sample identifiers and no measured values. Paste nothing else from the output
+folder: the Stage outputs contain the unpublished data.
