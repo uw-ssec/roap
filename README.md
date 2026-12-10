@@ -54,6 +54,14 @@ the required environment. Use Git for Windows' Bash, not WSL's
 pixi run pipeline examples/example_data.xlsx outputs/test
 ```
 
+This command runs with the defaults built into the code. To run with the
+overrides in `configs/`, pass `--config-dir configs`. Alka and the manual
+regression run this way:
+
+```bash
+pixi run pipeline examples/example_data.xlsx outputs/test-configs --config-dir configs
+```
+
 The final deliverable is
 `outputs/test/oa_stage4_outputs/data/analysis_ready.csv`. Run
 `./run_pipeline.sh --help` for options such as `--config-dir`, `--start-from`,
@@ -102,14 +110,22 @@ The logic lives in the `roap` package under `src/roap/`.
 
 ## Configuration
 
-Default configs live in `configs/`. `run_pipeline.sh --config-dir DIR` picks up
-per-stage files named after the notebook (`02_ta_ph_qc.yaml`, `04_stage1a.yaml`
-… `08_stage4.yaml`, or `.yml` / `.json`):
+The per-stage files in `configs/` are overrides. The pipeline reads them only
+when you pass `--config-dir configs`. A run without the option uses the defaults
+built into the code. `run_pipeline.sh --config-dir DIR` picks up per-stage files
+named after the notebook (`02_ta_ph_qc.yaml`, `04_stage1a.yaml` …
+`08_stage4.yaml`, or `.yml` / `.json`):
 
 - `02_ta_ph_qc.yaml`: TA and pH QC thresholds
 - `07_stage3.yaml`: carbonate integrity, including
   `ph_diag_harmonize_temperature`
 - `08_stage4.yaml`: audit thresholds
+
+Against the built-in defaults, these files set `PH_COL` to `ph_observed`
+(default `pH_lab`), turn on `ph_diag_harmonize_temperature`, and turn on the
+Stage 4 carbonate calculation (`carbonate_calc.enabled`). On the example
+workbook, only the run with `--config-dir configs` fills `omega_calcite_calc`
+and `omega_aragonite_calc`.
 
 These shared files are also in `configs/`:
 
@@ -117,6 +133,10 @@ These shared files are also in `configs/`:
 - `schema_aliases.yaml`: column alias mapping
 - `regional.yaml`: regional partner overrides
 - `cruise_grade_thresholds.yaml`: cruise grading
+
+A run without `--config-dir` still finds `configs/crm_certified_values.yaml`, in
+the working directory or the checkout. It does not read `schema_aliases.yaml`,
+so no user column aliases apply.
 
 The runner doesn't load `regional.yaml` or `cruise_grade_thresholds.yaml` on its
 own. Configs declare a `compatible_pipeline_version`, and a run stops if the
