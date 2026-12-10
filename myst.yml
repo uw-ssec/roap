@@ -18,6 +18,13 @@ project:
     - title: Tutorials
       children:
         - file: docs/tutorials/tutorials.md
+        - file: notebooks/getting_started.ipynb
+        - file: notebooks/02_ta_ph_qc.ipynb
+        - file: notebooks/04_stage1a.ipynb
+        - file: notebooks/05_stage1b.ipynb
+        - file: notebooks/06_stage2.ipynb
+        - file: notebooks/07_stage3.ipynb
+        - file: notebooks/08_stage4.ipynb
     - title: How-to guides
       children:
         - file: docs/how-to/how-to-guides.md

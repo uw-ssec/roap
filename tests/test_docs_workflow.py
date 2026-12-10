@@ -53,6 +53,25 @@ def test_checkout_does_not_persist_credentials(job: dict) -> None:
     assert checkout["with"]["persist-credentials"] is False
 
 
+def test_checkout_fetches_tags_for_the_roap_version(job: dict) -> None:
+    # The tutorials run Stage QC, whose configs require roap >=0.2.0; without
+    # tags hatch-vcs gives 0.1.devN and every tutorial stops (#59).
+    checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0
+
+
+def test_untagged_version_is_bootstrapped_before_the_build(job: dict) -> None:
+    steps = job["steps"]
+    names = [s.get("name") for s in steps]
+    bootstrap = names.index("Bootstrap untagged development version")
+    build = next(i for i, s in enumerate(steps) if "pixi run docs-build" in s.get("run", ""))
+    assert bootstrap < build
+    run = steps[bootstrap]["run"]
+    assert "git describe --tags --match 'v[0-9]*'" in run
+    assert "pixi run -e docs python tools/release_version.py dev" in run
+    assert 'SETUPTOOLS_SCM_PRETEND_VERSION="$version" pixi reinstall -e docs --locked roap' in run
+
+
 def test_pixi_installs_the_locked_docs_environment_with_cache(job: dict) -> None:
     setup = next(s for s in job["steps"] if s.get("uses", "").startswith("prefix-dev/setup-pixi@"))
     assert setup["with"]["environments"] == "docs"
