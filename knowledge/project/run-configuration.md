@@ -16,9 +16,10 @@ The files in `configs/` are per-Stage **overrides**, not the defaults. A run
 reads them only when it is given `--config-dir configs`. Without the option,
 each Stage uses the defaults built into the code.
 
-The README's Configuration section starts with "Default configs live in
-`configs/`", which reads as the opposite.
-[#151](https://github.com/uw-ssec/roap/issues/151) tracks the wording.
+Until 2026-12-09 the README's Configuration section started with "Default
+configs live in `configs/`", which read as the opposite. The README now states
+the fact above and shows the quickstart with and without the option
+([#151](https://github.com/uw-ssec/roap/issues/151), #155).
 
 Checked on `main` at `5770725` (2026-12-08).
 

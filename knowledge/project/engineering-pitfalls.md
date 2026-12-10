@@ -123,7 +123,8 @@ Each was reproduced on `main` and has an open issue.
 
 - The implementation plan in `docs/superpowers/plans/` has no text for the tasks
   P3-01 to P3-07 that the P3 issues refer to.
-- The `release` skill does not mention the manual regression
-  ([#153](https://github.com/uw-ssec/roap/issues/153)).
+- The `release` skill did not mention the manual regression until 2026-12-09.
+  Its step 8 now stops a release until the check gives `MATCH`
+  ([#153](https://github.com/uw-ssec/roap/issues/153), #157).
 - Several planning documents still describe the GUI's validate button in older
   terms; they were left unchanged.
