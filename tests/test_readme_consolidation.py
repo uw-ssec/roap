@@ -24,6 +24,16 @@ def test_single_readme_at_root():
     assert "troubleshoot" in content.lower() or "faq" in content.lower()
 
 
+def test_readme_shows_example_run_with_configs():
+    # The quickstart runs with built-in defaults; the README must also show
+    # the run that reads the overrides in configs/ (#151).
+    lines = Path("README.md").read_text(encoding="utf-8").splitlines()
+    assert any(
+        line.startswith("pixi run pipeline examples/example_data.xlsx ") and "--config-dir configs" in line
+        for line in lines
+    ), "README must show the example run with --config-dir configs"
+
+
 def test_legacy_readmes_archived():
     legacy_dir = Path("docs/legacy")
     for name in ["APP_README.md", "ALKA_README.md", "SETUP_GUIDE.md"]:
