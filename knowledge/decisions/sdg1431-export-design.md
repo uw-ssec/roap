@@ -60,6 +60,9 @@ example `flag_stage2_replicate_conflict_carried`. The DIC checks flag only the
 calculated DIC group, which the sheet does not carry. A row can therefore be
 REVIEW or FAIL while its TA and pH show flag 2 in the sheet. Whether such rows
 should get flag 3, or be left out, is one of the questions to the lab in #20.
+The answer suggested to the lab on 2026-12-10 is to keep every row and set flag
+3 on the measured values concerned in these two cases; it is not implemented
+(see [submission guidance](../domain/sdg1431-submission-guidance.md)).
 
 ## Decisions for the metadata values
 
@@ -86,7 +89,14 @@ should get flag 3, or be left out, is one of the questions to the lab in #20.
 - **Flag scheme.** The "flag scheme" rows hold one sentence describing ROAP's
   flags after Jiang et al. (2021) Table 2 (`FLAG_SCHEME_TEXT`). The template
   points to named flag sets; whether the portal wants one of those is not known.
-  See [Data Standards](../domain/data-standards.md) for the flag scale.
+  The named sets are the ODV list of quality flag sets, and GOA-ON's 2024
+  invitation asks for a "data quality flag (e.g., WOCE flags)" (found
+  2026-12-10, see
+  [submission guidance](../domain/sdg1431-submission-guidance.md)). See
+  [Data Standards](../domain/data-standards.md) for the flag scale.
+- **Uncertainty rows.** The portal requires an estimate of measurement
+  uncertainty in the metadata. The values file fills none of the uncertainty
+  rows; the lab has to.
 - **Antimeridian.** A transect that crosses longitude 180 gets wrong easternmost
   and westernmost values.
 - **Line endings.** The values CSV uses the operating system's line ending.

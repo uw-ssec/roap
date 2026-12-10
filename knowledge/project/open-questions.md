@@ -117,6 +117,16 @@ data sheet and metadata values?
   or FAIL row should be marked or left out of a submission.
 - No file has been uploaded to the portal. One draft upload by the lab is the
   remaining requirement of #20.
+- A suggested answer to each question, with the published guidance behind it,
+  was posted on 2026-12-10
+  ([comment](https://github.com/uw-ssec/roap/issues/20#issuecomment-7597612162)).
+  Questions 4 (calculated values) and 5 (missing values) need no decision unless
+  the lab disagrees. See
+  [submission guidance](../domain/sdg1431-submission-guidance.md).
+- The same comment asks the lab two more things: where the measurement
+  uncertainty for the metadata sheet comes from (the portal requires it), and
+  which method the pH values come from (glass-electrode pH is not shown in the
+  indicator products).
 
 **Status**: Open since 2026-12-08. The choices made so far are in
 [export design](../decisions/sdg1431-export-design.md).

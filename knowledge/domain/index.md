@@ -12,3 +12,8 @@
 - [PyCO2SYS Usage Reference](pyco2sys-usage.md) - Parameter type codes, key
   options (Lueker 2000, Total scale), in-situ vs measurement conditions,
   vectorized batch usage, ROAP integration pattern
+
+* [What published guidance says about submitting discrete data to the SDG 14.3.1 portal](sdg1431-submission-guidance.md) -
+  Guidance found on 2026-12-10 for the six questions to the lab in #20: route,
+  licence, sampling time, calculated values, missing values and flags, plus the
+  uncertainty and pH-method requirements; suggestions only, nothing decided.

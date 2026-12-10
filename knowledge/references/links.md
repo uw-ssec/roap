@@ -27,6 +27,19 @@ status: stable
   - Metadata template (240 rows): https://oceanexpert.org/downloadFile/44740
   - Metadata instructions: https://oceanexpert.org/downloadFile/44351
   - Methodology: https://oceanexpert.org/downloadFile/44514
+  - GOA-ON invitation to submit data (2024), with the preferred route:
+    https://goa-on.org/documents/misc/GOA-ON_2024_SDG_14.3.1_data_invitation.pdf
+  - What these documents say for the questions in #20:
+    [submission guidance](../domain/sdg1431-submission-guidance.md)
+- **IODE national data centres**: https://iode.org/about/community/ - Where to
+  look for a country's NODC before uploading to the portal directly
+- **IOC Data Policy and Terms of Use (2023)**:
+  https://iode.org/resources/ioc-data-policy-and-terms-of-use-2023/ - Licence
+  and sharing terms for IOC data
+- **NOAA NCEI OCADS**:
+  https://ncei.noaa.gov/access/ocean-carbon-acidification-data-system/submission.html -
+  The other archive route; takes international data and mints DOIs
+  ([FAQ](https://www.ncei.noaa.gov/access/ocean-carbon-acidification-data-system/faq.html))
 - **OA-Africa Network**: https://www.oa-africa.net/ - Regional adoption context
 - **Lueker et al. (2000)**: Equilibrium constants set (opt_k_carbonic=10) -
   project default
