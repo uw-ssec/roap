@@ -528,3 +528,5 @@ regression process missing, prototype-not-in-repo reality check._
   prototype README for P-1 migration
 - [Requested Dataset (April 2026)](../prototype/requested-dataset.md): Epic
   references real dataset for manual regression gate P3.4
+- [ROAP Project Resources — Context Transfer Document](../project_resources.md):
+  Snapshot of the epic's milestone status on 2026-10-18

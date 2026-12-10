@@ -54,9 +54,13 @@ were found by hand runs.
   another branch gets no test run.
 - Right after a push, `gh pr checks` can report no checks. Wait until the three
   `test` jobs exist and have finished before reading the result.
-- `pixi run okf-validate` is in neither CI nor pre-commit, and the bundle is not
-  conformant ([#152](https://github.com/uw-ssec/roap/issues/152)). Compare the
-  command's output before and after an edit under `knowledge/`.
+- `pixi run okf-validate` is in neither CI nor pre-commit. The bundle is
+  conformant ([#152](https://github.com/uw-ssec/roap/issues/152)), but nothing
+  checks that it stays so. Compare the command's output before and after an edit
+  under `knowledge/`. A concept links to a repository file outside the bundle
+  with `https://github.com/uw-ssec/roap/blob/main/<path>`: okf reports a
+  relative link to a `.md` file outside `knowledge/` as a broken concept link,
+  even when the path is right.
 - **`okf relate` rewrites the source concept's frontmatter** (okf-agent-memory
   0.4.4): it dropped a multi-line `description`, replaced `generated` with the
   current actor and time, and turned `updated` into a quoted string. After

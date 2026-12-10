@@ -1,3 +1,14 @@
+---
+type: Fact
+title: "Migration Comparison Report: Prototype → roap"
+description:
+  "Prototype and roap outputs compared on 2026-10-18 on the synthetic example
+  data, with the corrections of the 2026-10-26 re-run: Stage 1b to 4 outputs
+  differ, once by intent (#29) and once by a regression (#47)."
+tags: [migration, prototype, comparison, regression]
+status: stable
+---
+
 # Migration Comparison Report: Prototype → roap
 
 ## Executive Summary

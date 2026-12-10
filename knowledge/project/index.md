@@ -1,7 +1,7 @@
 # Project
 
-- [ROAP Project Overview](overview.md) - Production-grade OA pipeline from
-  research prototype
+<!-- prettier-ignore -->
+- [ROAP Project Overview](overview.md) - Production-grade OA pipeline from research prototype
 - [ROAP v1.0.0 Epic Delivery Plan](epic.md) - Revised priority matrix with P-1
   migration blocking all work
 - [Project Tech Stack](tech-stack.md) - Pixi-only, Python 3.11, single engine

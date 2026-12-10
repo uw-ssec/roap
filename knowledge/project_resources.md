@@ -1,3 +1,13 @@
+---
+type: Fact
+title: "ROAP Project Resources — Context Transfer Document"
+description:
+  "Handoff snapshot of the project on 2026-10-18: milestone status, repository
+  layout, key decisions, remaining work and next steps as they stood then."
+tags: [project, handoff, status, snapshot]
+status: deprecated
+---
+
 # ROAP Project Resources — Context Transfer Document
 
 **Purpose**: Enable a new human + agent team to pick up this project with full

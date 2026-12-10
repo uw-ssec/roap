@@ -7,7 +7,7 @@ description:
 tags: [migration, p1, prototype]
 generated: { by: agent/cli, at: "2026-10-02T00:45:56Z" }
 updated: { by: agent/cli, at: "2026-10-10T00:00:00Z" }
-status: complete-with-caveats
+status: stable
 ---
 
 # Migration Plan: Prototype to Production Repo
@@ -101,3 +101,5 @@ for `roap` v0.2.0) └── run_pipeline.sh (verified working)
   the git submodule as source
 - [Engineering Decisions](engineering-decisions.md): Records the package rename
   and CLI framework choice
+- [Migration Comparison Report: Prototype → roap](../MIGRATION_COMPARISON_REPORT.md):
+  Compares the migrated roap outputs with the prototype's

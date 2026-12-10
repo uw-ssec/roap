@@ -273,8 +273,8 @@ Lead ✅ **Implemented in**: P-1 migration (Week 1-2).
 - [Architecture Decision Records](adrs.md)
 - [Prototype Migration Plan](migration-plan.md)
 - [AI-Friendly PRD](../project/ai-prd.md)
-- [Implementation Design](../../superpowers/specs/2026-10-05-roap-v1-implementation-design.md)
-- [Implementation Plan](../../superpowers/plans/2026-10-05-roap-v1-implementation-plan.md)
+- [Implementation Design](https://github.com/uw-ssec/roap/blob/main/docs/superpowers/specs/2026-10-05-roap-v1-implementation-design.md)
+- [Implementation Plan](https://github.com/uw-ssec/roap/blob/main/docs/superpowers/plans/2026-10-05-roap-v1-implementation-plan.md)
 
 ---
 
@@ -444,8 +444,8 @@ typos instead of allowlisting. **Decider**: Lead ✅ **Implemented in**:
 - [Architecture Decision Records](adrs.md)
 - [Prototype Migration Plan](migration-plan.md)
 - [AI-Friendly PRD](../project/ai-prd.md)
-- [Implementation Design](../../superpowers/specs/2026-10-05-roap-v1-implementation-design.md)
-- [Implementation Plan](../../superpowers/plans/2026-10-05-roap-v1-implementation-plan.md)
+- [Implementation Design](https://github.com/uw-ssec/roap/blob/main/docs/superpowers/specs/2026-10-05-roap-v1-implementation-design.md)
+- [Implementation Plan](https://github.com/uw-ssec/roap/blob/main/docs/superpowers/plans/2026-10-05-roap-v1-implementation-plan.md)
 
 # Related Concepts
 
