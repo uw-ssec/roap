@@ -11,6 +11,7 @@ requires-pixi = ">=0.83" # Older Pixi misreads the virtual packages in pixi.lock
 default = { features = ["pre-commit", "gh-cli", "okf"], solve-group = "default" } # The default development environment with pre-commit, GitHub CLI, and OKF agent memory
 onboard = { features = ["pre-commit", "gh-cli", "onboard"], solve-group = "default" } # The onboarding environment with additional setup tasks
 build = { features = ["build"], no-default-feature = true } # Minimal environment for building the sdist and wheel (used by the publish workflow)
+docs = { features = ["docs"], solve-group = "default" } # The documentation environment: Jupyter Book 2 plus the default dependencies, so tutorials can import roap
 
 # The project dependencies
 [dependencies]
@@ -48,7 +49,6 @@ roap = { path = ".", editable = true }
 [tasks]
 pipeline = { cmd = "./run_pipeline.sh", description = "Run the full OA pipeline on example data" }
 test = { cmd = "pytest -q", description = "Run the test suite" }
-pre-commit-all = { cmd = "pre-commit run --all-files", description = "Run all pre-commit checks" }
 validate = { cmd = "roap validate", description = "Check an input Excel workbook before a run; exits 1 on an error `roap run` would stop on" }
 verify-bundle = { cmd = "roap verify-bundle", description = "Verify run bundle integrity" }
 manual-regression = { cmd = "python tools/manual_regression.py", description = "Pre-release check of Stage 4 verdicts on a local workbook (docs/manual-regression.md)" }
@@ -95,3 +95,12 @@ twine = ">=6.0"
 
 [feature.build.tasks]
 build-dist = { cmd = "rm -rf dist && python -m build --no-isolation && twine check --strict dist/*", description = "Build and check the sdist and wheel into dist/" }
+
+# Docs feature for the Jupyter Book 2 site (myst.yml, docs/)
+[feature.docs.dependencies]
+jupyter-book = ">=2"
+nodejs = ">=20,<26" # Node 26.3.1, the newest the shared solve group allows while pyarrow is capped below 20, fails the static HTML export with ERR_STREAM_PREMATURE_CLOSE; drop this bound once Node 26.14 or newer is solvable
+
+[feature.docs.tasks]
+docs-build = { cmd = "jupyter book build --html", description = "Build the documentation site as static HTML into _build/html" }
+docs-serve = { cmd = "jupyter book start", description = "Serve the documentation site with live reload for local preview" }

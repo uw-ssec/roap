@@ -218,6 +218,17 @@ results are correct.
 - See [CONTRIBUTING.md](CONTRIBUTING.md), and [AI_POLICY.md](AI_POLICY.md) for
   AI-assisted contributions
 
+## Documentation
+
+The documentation is a Jupyter Book 2 site. Its source is `myst.yml` at the
+repository root and the pages in `docs/`. To preview it with live reload, or to
+build it as static HTML into `_build/html`:
+
+```bash
+pixi run docs-serve
+pixi run docs-build
+```
+
 ## Citation
 
 If you use ROAP in your research, please cite it. The citation metadata is in

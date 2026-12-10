@@ -1,0 +1,33 @@
+# Jupyter Book 2 (MyST) site configuration. Only the files listed in `toc` are
+# built: knowledge/, references/ and the other files under docs/ stay out.
+version: 1
+project:
+  title: ROAP — Reproducible Ocean Acidification Pipeline
+  authors:
+    - name: Edem Mahu
+    - name: Maurice Oti Edusei
+    - name: Landung Setiawan
+    - name: Vraj Rajpura
+  github: uw-ssec/roap
+  license: BSD-3-Clause
+  toc:
+    - file: docs/index.md
+    - title: Getting started
+      children:
+        - file: docs/getting-started/quickstart.md
+    - title: Tutorials
+      children:
+        - file: docs/tutorials/tutorials.md
+    - title: How-to guides
+      children:
+        - file: docs/how-to/how-to-guides.md
+    - title: Explanation
+      children:
+        - file: docs/explanation/explanation.md
+        - file: GLOSSARY.md
+          title: Glossary
+    - title: API reference
+      children:
+        - file: docs/api/api-reference.md
+site:
+  template: book-theme
