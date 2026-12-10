@@ -19,6 +19,8 @@ from ..state import AppState
 
 
 class OptionsPanel(ttk.LabelFrame):
+    """The Options panel of the Alka window."""
+
     def __init__(self, master, state: AppState, **kw):
         super().__init__(master, text="Options", padding=8, **kw)
         self.state = state

@@ -16,6 +16,8 @@ from ..tooltip import attach as attach_tooltip
 
 
 class ResultsPanel(ttk.LabelFrame):
+    """The Results panel of the Alka window, hidden until a result arrives."""
+
     def __init__(self, master, **kw):
         super().__init__(master, text="Results", padding=8, **kw)
         self._rows_frame = ttk.Frame(self)
@@ -34,6 +36,7 @@ class ResultsPanel(ttk.LabelFrame):
         self.grid_remove()  # hidden until a result arrives
 
     def show(self, summary: VerdictSummary):
+        """Show the verdict counts and notes of ``summary``."""
         # clear old rows
         for w in self._rows_frame.winfo_children():
             w.destroy()

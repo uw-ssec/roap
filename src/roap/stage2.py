@@ -1,15 +1,14 @@
-"""
-stage2.py
-=========
-Stage 2 logic for the OA pipeline.
+"""Stage 2: time and depth keys, duplicate checks and replicate harmonisation.
 
-Stage 2 performs boundary checks, adds time and depth grouping helpers,
-checks duplicate records, and harmonises replicate measurements. It is the
-first stage that operates across rows rather than only within rows.
-
-Import as:
-
-    from roap.stage2 import ...
+:func:`run` is the Stage's entry point. It takes Stage 1B's
+``analysis_ready_samples.csv`` and the Stage 2 config and returns a
+:class:`~roap.stage_result.StageResult`; it does no disk IO. It checks the
+required columns, adds time and depth grouping keys (``sample_month``,
+``sample_day``, ``depth_round_m``, ``depth_bin_m``), flags duplicate
+Samples, and groups the Samples' replicate measurements: their means and SD
+go to a table, and a replicate group whose values conflict or whose SD
+exceeds its threshold is flagged. Most other functions in this module are
+the parts ``run`` is built from.
 """
 
 from __future__ import annotations
@@ -368,7 +367,7 @@ def _normalise_for_conflict(series: pd.Series) -> pd.Series:
 
 
 def _complete_key_mask(df: pd.DataFrame, keys: List[str]) -> pd.Series:
-    """True where all key fields are present and non blank."""
+    """Return True where all key fields are present and non blank."""
     if not keys:
         return pd.Series(False, index=df.index)
 
@@ -1207,12 +1206,63 @@ def run(
     source: Optional[str] = None,
     depth_round_decimals: int = 1,
 ) -> StageResult:
-    """Run Stage 2 on Stage 1B's Sample-only frame; no disk IO.
+    """Run Stage 2 on Stage 1B's analysis-ready frame; no disk IO.
 
-    ``source`` labels the input in the frame's ``source_file_stage2`` column,
-    the report and the run bundle. Raises ``ValueError`` for another Stage's
-    config or a negative ``depth_round_decimals``; a missing required column
-    stops with ``SystemExit`` as before.
+    Only Sample rows are grouped as duplicates or replicates; CRM and
+    Standard rows stay in the frame.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Stage 1B's ``data/analysis_ready_samples.csv``.
+    stage_config : StageConfig
+        The Stage 2 config, from ``load_stage_config("stage2", ...)``.
+    source : str, optional
+        A label for the input in the frame's ``source_file_stage2`` column,
+        the report, the manifest and the run bundle.
+    depth_round_decimals : int, default 1
+        The decimals ``depth_m`` is rounded to for ``depth_round_m``.
+
+    Returns
+    -------
+    StageResult
+        The ``"stage2"`` result: ``data/enhanced.csv`` (every row with the
+        grouping keys and the duplicate and replicate flags, the input of
+        Stage 3) under ``data``; the column inventory, canonical presence,
+        duplicate and replicate tables (``tables/replicate_means_sd.csv``
+        among them) under ``tables/``; and ``reports/report.md``.
+
+    Raises
+    ------
+    ValueError
+        If ``stage_config`` is another Stage's config or
+        ``depth_round_decimals`` is negative.
+    KeyError
+        If ``df`` has no ``row_role`` column.
+    SystemExit
+        If a required column or every replicate group key is missing, no
+        Sample row has a complete replicate group key, the config's
+        ``depth_bin_m`` is not positive, or a user alias disagrees with a
+        raw synonym of its canonical column.
+
+    See Also
+    --------
+    roap.pipeline.run_pipeline : Runs every Stage, reading each input from disk.
+
+    Examples
+    --------
+    Run Stage QC to Stage 1B on the example workbook, then Stage 2:
+
+    >>> from roap import qc_ta_ph, stage1a, stage1b, stage2
+    >>> from roap.common import read_excel_sheets
+    >>> from roap.stage_config import load_stage_config as config
+    >>> qc = qc_ta_ph.run(read_excel_sheets("examples/example_data.xlsx", 0), config("qc"))
+    >>> df = qc.tables["sheet_oa_data/data/derived.csv"]
+    >>> df = stage1a.run(df, config("stage1a")).data["data/staged.csv"]
+    >>> df = stage1b.run(df, config("stage1b")).data["data/analysis_ready_samples.csv"]
+    >>> result = stage2.run(df, config("stage2"), source="analysis_ready_samples.csv")
+    >>> sorted(result.data)
+    ['data/enhanced.csv']
     """
     if stage_config.stage != "stage2":
         raise ValueError(f"Stage 2 needs the stage2 config, got {stage_config.stage}.")

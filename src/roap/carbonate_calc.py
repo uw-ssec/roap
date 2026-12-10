@@ -92,7 +92,7 @@ def _option_label(kwargs: Dict[str, Any], option: str) -> str:
 
 
 def _constants_tag(kwargs: Dict[str, Any]) -> str:
-    """The carbonate_constants stamp for the options passed to PyCO2SYS."""
+    """Return the carbonate_constants stamp for the options passed to PyCO2SYS."""
     return ";".join(
         _option_label(kwargs, option)
         for option in ("opt_k_carbonic", "opt_k_bisulfate", "opt_total_borate", "opt_k_fluoride")
@@ -101,6 +101,8 @@ def _constants_tag(kwargs: Dict[str, Any]) -> str:
 
 @dataclass
 class CarbonateCalcResult:
+    """The frame with calculated carbonate values, and what the calculation did."""
+
     df: pd.DataFrame
     n_computed: int
     n_skipped: int

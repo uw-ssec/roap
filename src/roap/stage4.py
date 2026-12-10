@@ -1,20 +1,15 @@
-"""
-stage4.py
-=========
-Stage 4 logic for the OA pipeline.
+"""Stage 4: the analysis audit that gives each row its verdict.
 
-Stage 4 is the analyst facing decision layer. Earlier stages create flags,
-summary tables, and diagnostics. Stage 4 assigns a per row verdict:
-
-    PASS
-    REVIEW
-    FAIL
-
-and attaches explicit reason codes in analysis_audit_reason_codes.
-
-Import as:
-
-    from roap.stage4 import ...
+:func:`run` is the Stage's entry point. It takes Stage 3's ``enhanced.csv``
+and the Stage 4 config and returns a
+:class:`~roap.stage_result.StageResult`; it does no disk IO. Earlier
+Stages create flags, summary tables and diagnostics; Stage 4 is the
+analyst-facing decision layer. It writes a verdict for each row to
+``analysis_audit_status``: ``PASS``, ``REVIEW`` or ``FAIL`` for a Sample,
+``CRM_QC`` for a CRM and ``STD_QC`` for a Standard, with explicit reason
+codes in ``analysis_audit_reason_codes``. It can also run the carbonate
+calculation with PyCO2SYS first. Most other functions in this module are
+the parts ``run`` is built from.
 """
 
 from __future__ import annotations
@@ -988,6 +983,7 @@ class DicSpeciesAudit:
     require_matching_units: bool = True
 
     def __post_init__(self) -> None:
+        """Check and convert the settings."""
         self.enabled = _as_bool(self.enabled)
         self.require_matching_units = _as_bool(self.require_matching_units)
 
@@ -1430,12 +1426,68 @@ def run(
 ) -> StageResult:
     """Run Stage 4 on Stage 3's enhanced frame; no disk IO.
 
-    ``range_checks`` and ``dic_species_check`` switch those audits off.
-    The internal PyCO2SYS calculation runs when ``carbonate_calc`` is True
-    or the config sets ``carbonate_calc.enabled``. ``source`` labels the
-    input in the frame's ``source_file_stage4`` column, the report and the
-    run bundle. Raises ``ValueError`` for another Stage's config; a missing
-    required key column stops with ``SystemExit`` as before.
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Stage 3's ``data/enhanced.csv``.
+    stage_config : StageConfig
+        The Stage 4 config, from ``load_stage_config("stage4", ...)``. Its
+        Range policy is the one the range checks use.
+    source : str, optional
+        A label for the input in the frame's ``source_file_stage4`` column,
+        the report, the manifest and the run bundle.
+    range_checks : bool, default True
+        Run the Range policy checks. False switches them off.
+    dic_species_check : bool, default True
+        Run the strict DIC against species audit, if the config enables it.
+        False switches it off.
+    carbonate_calc : bool, default False
+        Run the internal PyCO2SYS carbonate calculation. It also runs when
+        the config sets ``carbonate_calc.enabled``.
+
+    Returns
+    -------
+    StageResult
+        The ``"stage4"`` result: under ``data``, ``data/analysis_ready.csv``
+        (every row with its verdict in ``analysis_audit_status`` and its
+        reason codes) and, when the input has a ``row_role`` column,
+        ``data/analysis_ready_export.csv`` (the Frontiers 2021 QC-flag
+        export of the Sample rows); the range, duplicate, missing-key, DIC
+        audit, inventory and alias tables under ``tables/``; and
+        ``reports/report.md``.
+
+    Raises
+    ------
+    ValueError
+        If ``stage_config`` is another Stage's config or one of its
+        settings is invalid.
+    SystemExit
+        If a required key column is missing, the carbonate calculation
+        fails, or a user alias disagrees with a raw synonym of its canonical
+        column.
+
+    See Also
+    --------
+    roap.pipeline.run_pipeline : Runs every Stage, reading each input from disk.
+
+    Examples
+    --------
+    Run Stage QC to Stage 3 on the example workbook, then Stage 4, and count
+    the verdicts:
+
+    >>> from roap import qc_ta_ph, stage1a, stage1b, stage2, stage3, stage4
+    >>> from roap.common import read_excel_sheets
+    >>> from roap.stage_config import load_stage_config as config
+    >>> qc = qc_ta_ph.run(read_excel_sheets("examples/example_data.xlsx", 0), config("qc"))
+    >>> df = qc.tables["sheet_oa_data/data/derived.csv"]
+    >>> df = stage1a.run(df, config("stage1a")).data["data/staged.csv"]
+    >>> df = stage1b.run(df, config("stage1b")).data["data/analysis_ready_samples.csv"]
+    >>> df = stage2.run(df, config("stage2")).data["data/enhanced.csv"]
+    >>> df = stage3.run(df, config("stage3")).data["data/enhanced.csv"]
+    >>> result = stage4.run(df, config("stage4"), source="enhanced.csv")
+    >>> verdicts = result.data["data/analysis_ready.csv"]["analysis_audit_status"]
+    >>> verdicts.value_counts().sort_index().to_dict()
+    {'CRM_QC': 4, 'FAIL': 3, 'PASS': 16, 'REVIEW': 1, 'STD_QC': 3}
     """
     # Stage 4 shares Stage 2's alias, presence and inventory steps.
     from .stage2 import (

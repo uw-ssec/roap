@@ -191,7 +191,7 @@ NOT_MAPPED: Dict[str, str] = {
 
 
 def _truthy(df: pd.DataFrame, name: str) -> pd.Series:
-    """A signal column as bool; absent, missing and unknown text are False."""
+    """Return a signal column as bool; absent, missing and unknown text are False."""
     if name not in df.columns:
         return pd.Series(False, index=df.index)
     series = df[name]

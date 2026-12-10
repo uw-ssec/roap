@@ -1,3 +1,5 @@
+"""Run bundles: SHA256 manifests of a run's input, configs and outputs, and their check."""
+
 import hashlib
 import json
 import os
@@ -116,7 +118,7 @@ def generate_run_bundle_manifest(
 
 
 def _current_git_commit() -> str:
-    """The commit of the roap checkout, for notebook runs outside the runner.
+    """Return the commit of the roap checkout, for notebook runs outside the runner.
 
     ``GIT_COMMIT`` wins when set (run_pipeline.sh exports it). Otherwise ask
     git about the directory holding this module, which is the repository for
@@ -139,7 +141,7 @@ def _current_git_commit() -> str:
 
 
 def _is_notebook_file(rel_path: Path) -> bool:
-    """A Jupyter notebook or checkpoint under a stage OUT_DIR.
+    """Return True for a Jupyter notebook or checkpoint under a stage OUT_DIR.
 
     No stage writes notebooks as outputs. One found there is the running
     notebook itself (Papermill or JupyterLab saved it into OUT_DIR), which is

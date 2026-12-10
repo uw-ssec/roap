@@ -15,6 +15,8 @@ from ..state import AppState
 
 
 class InputPanel(ttk.LabelFrame):
+    """The Data panel of the Alka window."""
+
     def __init__(self, master, state: AppState, **kw):
         super().__init__(master, text="Data", padding=8, **kw)
         self.state = state

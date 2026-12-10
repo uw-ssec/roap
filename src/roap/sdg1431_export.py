@@ -178,7 +178,7 @@ _REQUIRED_COLUMNS = tuple(
 
 
 def _text(series: pd.Series) -> pd.Series:
-    """Stripped text with -999 and blanks as missing (None)."""
+    """Return stripped text with -999 and blanks as missing (None)."""
     text = series.astype("string").str.strip()
     keep = text.notna() & text.ne("") & text.ne(_MISSING_TEXT)
     return text.astype(object).where(keep, None)
@@ -296,7 +296,7 @@ def _plain(value: float) -> str:
 
 
 def build_sdg1431_metadata(sheet: pd.DataFrame) -> pd.DataFrame:
-    """The metadata-sheet values that ``sheet`` (from ``build_sdg1431_sheet``) settles.
+    """Return the metadata-sheet values that ``sheet`` (from ``build_sdg1431_sheet``) settles.
 
     Returns columns ``number`` (the IOC metadata template's row number),
     ``element`` (its element name, from ``METADATA_ELEMENTS``) and ``value``
