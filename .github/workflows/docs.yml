@@ -1,0 +1,53 @@
+name: Docs
+
+# Builds the documentation site on every pull request against main, so a
+# broken site is caught in review (#56). Nothing is deployed here.
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    permissions:
+      contents: read
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Pixi and the docs environment
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: "latest"
+          environments: docs
+          locked: true
+          cache: true
+
+      - name: Build the documentation site
+        run: |
+          set -o pipefail
+          pixi run docs-build 2>&1 | tee "$RUNNER_TEMP/docs-build.log"
+        shell: bash
+
+      # jupyter book build exits 0 on MyST warnings and on some errors (an
+      # unknown role, a missing reference target), so read its log for the
+      # markers MyST prints on them. Node's own warnings carry neither marker.
+      - name: Fail on MyST warnings and errors
+        run: |
+          log="$RUNNER_TEMP/docs-build.log"
+          if grep -n -F -e '⚠' -e '⛔' "$log" > "$RUNNER_TEMP/docs-problems.txt"; then
+            count=$(wc -l < "$RUNNER_TEMP/docs-problems.txt")
+            echo "::error::The docs build logged $((count)) MyST warning or error line(s)"
+            while IFS= read -r line; do
+              echo "::error::docs-build.log:$line"
+            done < "$RUNNER_TEMP/docs-problems.txt"
+            exit 1
+          fi
+          echo "No MyST warnings or errors in the docs build log."
+        shell: bash
