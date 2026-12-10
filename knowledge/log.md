@@ -23,6 +23,16 @@
   11 (lab confirmation of the SDG 14.3.1 export, #20), 12 (CRM Tag naming
   another batch, #146) and 13 (quickstart and `configs/`, #151).
 - **Update**: `references/links.md` lists the portal's four template documents.
+- **Update**: Made the bundle pass `pixi run okf-validate` (#152).
+  `MIGRATION_COMPARISON_REPORT.md` (stable) and `project_resources.md`
+  (deprecated, the state on 2026-10-18) got frontmatter and entries in
+  `index.md`; `decisions/migration-plan.md` links to the first and
+  `project/epic.md` to the second. `decisions/migration-plan.md` status is now
+  `stable`. Links to repository files outside the bundle in
+  `decisions/engineering-decisions.md` and `domain/data-standards.md` are now
+  GitHub URLs. The `project/overview.md` listing in `project/index.md` now holds
+  the whole description on one line. `project/engineering-pitfalls.md` records
+  the outside-link rule.
 
 ## 2026-12-08
 

@@ -40,7 +40,7 @@ header → nearest ROAP column). Table 1 oxygen and nutrients are μmol/kg.
   `pH_T_measured (electrode)`.
 
 The full column-by-column comparison, including conditional matches, is in
-[docs/schema-deviations.md](../../docs/schema-deviations.md).
+[docs/schema-deviations.md](https://github.com/uw-ssec/roap/blob/main/docs/schema-deviations.md).
 
 ROAP Implementation: schema.py canonical_candidates maps aliases → canonical.
 Config-driven override via schema_aliases.yaml.
