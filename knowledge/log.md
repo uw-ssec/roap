@@ -1,3 +1,17 @@
+## 2026-12-10
+
+- **Creation**: Documented concept `domain/sdg1431-submission-guidance.md` (What
+  published guidance says about submitting discrete data to the SDG 14.3.1
+  portal): the guidance behind the suggested answers posted in #20, two
+  requirements the six questions did not cover, and what was not confirmed.
+- **Update**: `project/open-questions.md`: question 11 records the suggested
+  answers posted in #20 on 2026-12-10 and the two further points put to the lab.
+- **Update**: `decisions/sdg1431-export-design.md`: the flag scheme uncertainty
+  names the ODV flag sets and the WOCE example; added the uncertainty rows the
+  values file does not fill and the suggested answer for REVIEW and FAIL rows.
+- **Update**: `references/links.md` lists the GOA-ON invitation, the IODE data
+  centre list, the IOC Data Policy and the OCADS pages.
+
 ## 2026-12-09
 
 - **Creation**: Documented concept `decisions/sdg1431-export-design.md` (How
