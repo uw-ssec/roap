@@ -40,12 +40,50 @@ __all__ = [
     "write_stage_result_to_memory",
 ]
 
+#: Where the writers save ``StageResult.manifest``, relative to the output directory.
 MANIFEST_PATH = "logs/manifest.json"
 
 
 @dataclass
 class StageResult:
-    """Everything one Stage run produced, keyed by relative output path."""
+    """Everything one Stage run produced, keyed by relative output path.
+
+    Each dict maps a forward-slash path relative to the Stage's output
+    directory (for example ``data/staged.csv``) to that file's content.
+    :func:`write_stage_result` saves a result under a directory and
+    :func:`write_stage_result_to_memory` returns its files as bytes.
+
+    Attributes
+    ----------
+    stage : str
+        The Stage that produced the result: ``"qc"``, ``"stage1a"``,
+        ``"stage1b"``, ``"stage2"``, ``"stage3"`` or ``"stage4"``.
+    data : dict of str to pandas.DataFrame
+        The Stage's output data, the files the next Stage reads. Each is
+        saved as CSV and, unless Parquet is turned off, as Parquet beside it.
+    tables : dict of str to pandas.DataFrame
+        Other tables (QC tables, inventories), saved as CSV.
+    reports : dict of str to str
+        Markdown reports.
+    figures : dict of str to Any
+        Matplotlib figures, saved in the format their path's suffix names.
+    texts : dict of str to str
+        Other text files, such as ``logs/effective_config.json``.
+    manifest : dict of str to Any
+        The entries of ``logs/manifest.json``. The writers add an
+        ``outputs`` list and, when there is data, each data file's Parquet
+        status under ``parquet``.
+    input_file : str or None
+        The file the Stage's input was read from, for the run bundle. A
+        label only: a Stage's ``run`` never opens it.
+    config_files : list of (str or None)
+        Each config file the caller loaded, for the run bundle. None
+        entries (no file used) are skipped.
+    bundle_name : str or None
+        The manifest's ``notebook`` name, which the run bundle also records.
+    figure_dpi : int
+        The resolution ``figures`` are saved at.
+    """
 
     stage: str
     data: Dict[str, pd.DataFrame] = field(default_factory=dict)
@@ -64,7 +102,15 @@ class StageResult:
 
 
 def package_versions() -> Dict[str, Optional[str]]:
-    """Versions of the packages a Stage run depends on, for its manifest."""
+    """Return the versions of the packages a Stage run depends on, for its manifest.
+
+    Returns
+    -------
+    dict of str to (str or None)
+        The versions of ``python``, ``pandas``, ``numpy``, ``matplotlib``,
+        ``openpyxl``, ``pyarrow`` and ``roap``; None where a package's
+        version cannot be read.
+    """
     import importlib
 
     versions: Dict[str, Optional[str]] = {
@@ -111,7 +157,19 @@ def _check_rel(rel: str) -> str:
 
 
 def json_text(obj: Any) -> str:
-    """JSON text with the same layout as ``roap.common.write_json``."""
+    """Return ``obj`` as JSON text with the same layout as ``roap.common.write_json``.
+
+    Parameters
+    ----------
+    obj : Any
+        The value to encode. A value JSON cannot encode is written as its
+        ``str()``.
+
+    Returns
+    -------
+    str
+        The JSON text, indented by two spaces, with non-ASCII characters kept.
+    """
     return json.dumps(obj, indent=2, ensure_ascii=False, default=str)
 
 
@@ -188,10 +246,30 @@ def _manifest_bytes(
 def render_stage_result(result: StageResult, *, parquet: bool = True) -> Dict[str, bytes]:
     """Return ``{relative path: file bytes}`` for every file ``result`` saves.
 
-    Includes ``logs/manifest.json``: the result's manifest plus an
-    ``outputs`` list of relative paths and each data file's Parquet status
-    under ``parquet``. A Parquet file that fails to encode is left out and
-    its error recorded, as ``write_csv_and_parquet`` did.
+    Writes nothing to disk. A Parquet file that fails to encode is left
+    out, its error recorded in the manifest and a warning printed to
+    stderr, as ``write_csv_and_parquet`` did.
+
+    Parameters
+    ----------
+    result : StageResult
+        The Stage result to render.
+    parquet : bool, default True
+        Also render each ``result.data`` frame as Parquet, beside its CSV.
+
+    Returns
+    -------
+    dict of str to bytes
+        Every file's bytes by relative path, including ``logs/manifest.json``:
+        the result's manifest plus an ``outputs`` list of the other files'
+        relative paths and, when there is data, each data file's Parquet
+        status under ``parquet``.
+
+    Raises
+    ------
+    ValueError
+        If a key of ``result`` is not a forward-slash relative file path,
+        or a file other than the manifest uses ``logs/manifest.json``.
     """
     files, parquet_status = _render_outputs(result, parquet)
     files[MANIFEST_PATH] = _manifest_bytes(result, list(files), parquet_status)
@@ -199,7 +277,30 @@ def render_stage_result(result: StageResult, *, parquet: bool = True) -> Dict[st
 
 
 def write_stage_result_to_memory(result: StageResult, *, parquet: bool = True) -> Dict[str, bytes]:
-    """The in-memory writer: the files ``write_stage_result`` would save."""
+    """Return the files :func:`write_stage_result` would save, without touching disk.
+
+    The in-memory writer, so tests can inspect a Stage's files. The same
+    as :func:`render_stage_result`: unlike :func:`write_stage_result`, the
+    manifest's ``outputs`` lists relative paths and no run bundle is made.
+
+    Parameters
+    ----------
+    result : StageResult
+        The Stage result to render.
+    parquet : bool, default True
+        Also render each ``result.data`` frame as Parquet, beside its CSV.
+
+    Returns
+    -------
+    dict of str to bytes
+        Every file's bytes by relative path, including ``logs/manifest.json``.
+
+    Raises
+    ------
+    ValueError
+        If a key of ``result`` is not a forward-slash relative file path,
+        or a file other than the manifest uses ``logs/manifest.json``.
+    """
     return render_stage_result(result, parquet=parquet)
 
 
@@ -210,12 +311,40 @@ def write_stage_result(
     parquet: bool = True,
     bundle: bool = True,
 ) -> Dict[str, Path]:
-    """The disk writer: save ``result`` under ``out_dir`` and return the paths.
+    """Save ``result`` under ``out_dir`` and return the paths written.
 
-    The manifest's ``outputs`` lists absolute paths. With ``bundle`` (the
-    default), writes ``run_bundle_manifest.json`` last, hashing the input,
-    the configs and every file this call wrote, so
-    ``roap verify-bundle <out_dir>`` can check them later.
+    The disk writer. ``out_dir`` is created if needed, and each file is
+    written to a ``.tmp`` file first and then moved into place. The
+    manifest's ``outputs`` lists absolute paths. With ``bundle``, writes
+    ``run_bundle_manifest.json`` last, hashing the input, the configs and
+    every file this call wrote, so ``roap verify-bundle <out_dir>`` can
+    check them later.
+
+    Parameters
+    ----------
+    result : StageResult
+        The Stage result to save.
+    out_dir : str or pathlib.Path
+        The Stage's output directory.
+    parquet : bool, default True
+        Also save each ``result.data`` frame as Parquet, beside its CSV.
+    bundle : bool, default True
+        Also write the Stage's run bundle, ``run_bundle_manifest.json``.
+
+    Returns
+    -------
+    dict of str to pathlib.Path
+        The absolute path of each file written, by relative path, including
+        ``logs/manifest.json`` but not the run bundle.
+
+    Raises
+    ------
+    ValueError
+        If a key of ``result`` is not a forward-slash relative file path, a
+        file other than the manifest uses ``logs/manifest.json``, or
+        ``bundle`` is True and ``result.input_file`` or
+        ``result.bundle_name`` is None. The last is checked after the files
+        are written.
     """
     from roap.bundle import generate_stage_bundle_manifest, snapshot_out_dir
 

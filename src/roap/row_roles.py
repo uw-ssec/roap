@@ -34,27 +34,50 @@ __all__ = [
     "summarize_row_roles",
 ]
 
+#: The column Stage QC writes each row's Row role to, and later Stages read.
 ROW_ROLE_COL = "row_role"
 
 
 class RowRole(str, Enum):
-    """The role of one row. The value is what the ``row_role`` column stores."""
+    """The Row role of one row: a Sample, a CRM or a Standard.
+
+    The value is what the ``row_role`` column stores.
+    """
 
     SAMPLE = "SAMPLE"
     CRM = "CRM"
     STANDARD = "STANDARD"
 
 
-# Tag prefixes for the non-Sample roles. Every other row is a Sample.
+#: Tag prefixes for the non-Sample roles. Every other row is a Sample.
 DEFAULT_PREFIXES: dict[RowRole, str] = {RowRole.CRM: "RM", RowRole.STANDARD: "TRIS"}
 
 
 def parse_prefixes(prefixes: Optional[Mapping[str, str]] = None) -> dict[RowRole, str]:
     """Validate a ``{"CRM": ..., "STANDARD": ...}`` mapping, filling in defaults.
 
-    Keys are role names (case-insensitive) or ``RowRole`` members. Prefixes
-    must be non-empty, and neither may start with the other: an overlapping
-    pair would make some tags match both roles.
+    Prefixes must be non-empty, and neither may start with the other: an
+    overlapping pair would make some tags match both roles.
+
+    Parameters
+    ----------
+    prefixes : Mapping of str to str, optional
+        The Tag prefix of each non-Sample Row role. Keys are ``"CRM"`` or
+        ``"STANDARD"`` (case-insensitive) or ``RowRole`` members; a role
+        left out keeps its prefix from ``DEFAULT_PREFIXES``. None uses the
+        defaults.
+
+    Returns
+    -------
+    dict of RowRole to str
+        The Tag prefix of ``RowRole.CRM`` and of ``RowRole.STANDARD``,
+        stripped of surrounding whitespace.
+
+    Raises
+    ------
+    ValueError
+        If a key is not a CRM or Standard role, a prefix is empty, or one
+        prefix starts with the other (ignoring case).
     """
     out = dict(DEFAULT_PREFIXES)
     for key, prefix in (prefixes or {}).items():
@@ -86,11 +109,34 @@ def assign_row_roles(
     prefixes: Optional[Mapping[str, str]] = None,
     tag_col: str = "sample_tag",
 ) -> pd.Series:
-    """Return each row's role (``RowRole`` values) decided from its Tag prefix.
+    """Return each row's Row role, decided from its Tag prefix.
 
     Matching is case-insensitive and ignores surrounding whitespace. A missing,
     blank or unrecognised tag gives the Sample role; ``summarize_row_roles``
     reports how many rows that was.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        The rows to decide.
+    prefixes : Mapping of str to str, optional
+        The Tag prefixes, as for :func:`parse_prefixes`. None uses
+        ``DEFAULT_PREFIXES``.
+    tag_col : str, default "sample_tag"
+        The column holding each row's tag.
+
+    Returns
+    -------
+    pandas.Series
+        A ``string`` Series on ``df``'s index holding ``"SAMPLE"``,
+        ``"CRM"`` or ``"STANDARD"`` (the ``RowRole`` values).
+
+    Raises
+    ------
+    ValueError
+        If ``prefixes`` is invalid (see :func:`parse_prefixes`).
+    KeyError
+        If ``df`` has no ``tag_col`` column.
     """
     resolved = parse_prefixes(prefixes)
     if tag_col not in df.columns:
@@ -113,12 +159,28 @@ class DeclaredRoleMismatchError(ValueError):
 # including ``sample`` and blanks, is not checked.
 _DECLARED_ROLES = {"crm": RowRole.CRM, "std": RowRole.STANDARD}
 
-# How many mismatched rows the error lists before summarising the rest.
+#: How many mismatched rows the error lists before summarising the rest.
 MAX_LISTED_MISMATCHES = 10
 
 
 class DeclaredRoleMismatch(NamedTuple):
-    """One row whose ``sample_type`` declares a role its Tag prefix does not give."""
+    """One row whose ``sample_type`` declares a role its Tag prefix does not give.
+
+    Attributes
+    ----------
+    pos : int
+        The row's position in the frame, counted from 0.
+    column : str
+        The ``sample_type`` column that declares the role.
+    tag : Any
+        The row's tag, as read.
+    value : Any
+        The declaring cell, as read.
+    declared : RowRole
+        The Row role the cell declares: ``RowRole.CRM`` or ``RowRole.STANDARD``.
+    tag_role : str
+        The Row role the Tag prefix gives, as a ``RowRole`` value.
+    """
 
     pos: int  # row position in the frame, counted from 0
     column: str  # the sample_type column that declares the role
@@ -134,10 +196,39 @@ def declared_role_mismatches(
     tag_col: str = "sample_tag",
     sample_type_cols: Sequence[str] = ("sample_type",),
 ) -> list[DeclaredRoleMismatch]:
-    """The rows ``check_declared_row_roles`` stops on, in row order per column.
+    """Return the rows ``check_declared_row_roles`` stops on, in row order per column.
 
     A row is listed once, for the first present column of
     ``sample_type_cols`` that declares a role its Tag prefix does not give.
+    A cell declares a CRM when it reads ``crm`` and a Standard when it reads
+    ``std``, ignoring case and surrounding whitespace; other values are not
+    checked.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        The rows to check.
+    prefixes : Mapping of str to str, optional
+        The Tag prefixes, as for :func:`parse_prefixes`. None uses
+        ``DEFAULT_PREFIXES``.
+    tag_col : str, default "sample_tag"
+        The column holding each row's tag.
+    sample_type_cols : Sequence of str, default ("sample_type",)
+        The columns that may declare a role, in the order they are checked.
+        Columns ``df`` does not have are skipped.
+
+    Returns
+    -------
+    list of DeclaredRoleMismatch
+        One entry per mismatched row; empty when every declared role agrees
+        with the Tag prefix.
+
+    Raises
+    ------
+    ValueError
+        If ``prefixes`` is invalid (see :func:`parse_prefixes`).
+    KeyError
+        If ``df`` has no ``tag_col`` column.
     """
     resolved = parse_prefixes(prefixes)
     roles = assign_row_roles(df, resolved, tag_col=tag_col).reset_index(drop=True)
@@ -172,8 +263,33 @@ def check_declared_row_roles(
     seawater Sample. The reverse, a CRM or Standard Tag on a row declared
     ``sample``, is allowed: the Tag decides the role (ADR-0006). Values are
     compared case-insensitively, ignoring surrounding whitespace; blank or
-    other values are not checked. ``where`` prefixes the message, e.g. the
-    sheet name.
+    other values are not checked.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        The rows to check.
+    prefixes : Mapping of str to str, optional
+        The Tag prefixes, as for :func:`parse_prefixes`. None uses
+        ``DEFAULT_PREFIXES``.
+    tag_col : str, default "sample_tag"
+        The column holding each row's tag.
+    sample_type_cols : Sequence of str, default ("sample_type",)
+        The columns that may declare a role. Columns ``df`` does not have
+        are skipped.
+    where : str, optional
+        Text that prefixes the error message, e.g. the sheet name.
+
+    Raises
+    ------
+    DeclaredRoleMismatchError
+        If any row's declared role disagrees with its Tag prefix. The
+        message counts the rows and lists up to ``MAX_LISTED_MISMATCHES``
+        of them.
+    ValueError
+        If ``prefixes`` is invalid (see :func:`parse_prefixes`).
+    KeyError
+        If ``df`` has no ``tag_col`` column.
     """
     resolved = parse_prefixes(prefixes)
     mismatches = [
@@ -202,7 +318,30 @@ def check_declared_row_roles(
 def summarize_row_roles(
     df: pd.DataFrame, tag_col: str = "sample_tag"
 ) -> dict[str, int]:
-    """Count rows per role, and the Sample rows that have no tag at all."""
+    """Count rows per Row role, and the Sample rows that have no tag at all.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Rows with a ``row_role`` column.
+    tag_col : str, default "sample_tag"
+        The column holding each row's tag.
+
+    Returns
+    -------
+    dict of str to int
+        The number of rows under ``"SAMPLE"``, ``"CRM"`` and ``"STANDARD"``.
+        When ``df`` has a ``tag_col`` column, also ``"n_sample_tag_missing"``:
+        the Sample rows whose tag is missing or blank.
+
+    Raises
+    ------
+    KeyError
+        If ``df`` has no ``row_role`` column.
+    ValueError
+        If a ``row_role`` value is missing or not a ``RowRole`` value
+        (ignoring case).
+    """
     roles = _roles(df)
     counts = {role.value: int(roles.eq(role.value).sum()) for role in RowRole}
     if tag_col in df.columns:
@@ -228,17 +367,74 @@ def _roles(df: pd.DataFrame) -> pd.Series:
 
 
 def is_sample(df: pd.DataFrame) -> pd.Series:
-    """Boolean mask of Sample rows."""
+    """Boolean mask of Sample rows.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Rows with a ``row_role`` column.
+
+    Returns
+    -------
+    pandas.Series
+        A ``bool`` Series on ``df``'s index, True for each Sample row.
+
+    Raises
+    ------
+    KeyError
+        If ``df`` has no ``row_role`` column.
+    ValueError
+        If a ``row_role`` value is missing or not a ``RowRole`` value
+        (ignoring case).
+    """
     return _roles(df).eq(RowRole.SAMPLE.value).astype(bool)
 
 
 def is_crm(df: pd.DataFrame) -> pd.Series:
-    """Boolean mask of CRM rows."""
+    """Boolean mask of CRM rows.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Rows with a ``row_role`` column.
+
+    Returns
+    -------
+    pandas.Series
+        A ``bool`` Series on ``df``'s index, True for each CRM row.
+
+    Raises
+    ------
+    KeyError
+        If ``df`` has no ``row_role`` column.
+    ValueError
+        If a ``row_role`` value is missing or not a ``RowRole`` value
+        (ignoring case).
+    """
     return _roles(df).eq(RowRole.CRM.value).astype(bool)
 
 
 def is_standard(df: pd.DataFrame) -> pd.Series:
-    """Boolean mask of Standard (pH standard) rows."""
+    """Boolean mask of Standard (pH standard) rows.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Rows with a ``row_role`` column.
+
+    Returns
+    -------
+    pandas.Series
+        A ``bool`` Series on ``df``'s index, True for each Standard row.
+
+    Raises
+    ------
+    KeyError
+        If ``df`` has no ``row_role`` column.
+    ValueError
+        If a ``row_role`` value is missing or not a ``RowRole`` value
+        (ignoring case).
+    """
     return _roles(df).eq(RowRole.STANDARD.value).astype(bool)
 
 
@@ -247,5 +443,27 @@ _LEGACY_LABELS = {RowRole.SAMPLE.value: "SAMPLE", RowRole.CRM.value: "CRM", RowR
 
 
 def legacy_classification(df: pd.DataFrame) -> pd.Series:
-    """Deprecated ``row_classification`` labels (SAMPLE/CRM/STD) from ``row_role``."""
+    """Return the deprecated ``row_classification`` labels (SAMPLE/CRM/STD) from ``row_role``.
+
+    Kept for one release (#40).
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Rows with a ``row_role`` column.
+
+    Returns
+    -------
+    pandas.Series
+        An ``object`` Series on ``df``'s index holding ``"SAMPLE"``,
+        ``"CRM"`` or ``"STD"``.
+
+    Raises
+    ------
+    KeyError
+        If ``df`` has no ``row_role`` column.
+    ValueError
+        If a ``row_role`` value is missing or not a ``RowRole`` value
+        (ignoring case).
+    """
     return _roles(df).map(_LEGACY_LABELS).astype(object)

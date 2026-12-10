@@ -1,6 +1,4 @@
 """
-inspect.py
-==========
 Helpers for the QC Output Review notebook.
 
 Import as:

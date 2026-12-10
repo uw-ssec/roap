@@ -30,6 +30,8 @@ __all__ = ["STAGE_ORDER", "run_pipeline"]
 PathLike = Union[str, Path]
 
 # Stage id (the notebook number) -> (config file stem, output folder).
+#: The Stage ids in run order: QC ("02"), 1A ("04"), 1B ("05"), 2 ("06"),
+#: 3 ("07") and 4 ("08"). ``run_pipeline``'s ``start_from`` takes one of them.
 STAGE_ORDER = ("02", "04", "05", "06", "07", "08")
 _STAGES: Dict[str, tuple] = {
     "02": ("02_ta_ph_qc", "oa_prelim_data__qc_outputs"),
@@ -66,7 +68,7 @@ def _default_crm_values() -> Optional[Path]:
 def _crm_values_path(
     params: Dict[str, Any], config_dir: Optional[Path], input_xlsx: Path
 ) -> Optional[Path]:
-    """The CRM certified-values file Stage QC loads, as notebook 02 picks it.
+    """Return the CRM certified-values file Stage QC loads, as notebook 02 picks it.
 
     A ``CRM_VALUES_CONFIG`` in the QC config wins, then the config dir's
     crm_certified_values.yaml, then the checked-in configs/ file. A relative
@@ -86,7 +88,7 @@ def _crm_values_path(
 
 
 def _qc_sheet(cfg: StageConfig, sheet: Union[int, str]) -> Union[int, str]:
-    """The sheet Stage QC reads: the QC config's ``SHEET`` wins over ``sheet``.
+    """Return the sheet Stage QC reads: the QC config's ``SHEET`` wins over ``sheet``.
 
     Normalised as notebook 02 does: "all", else an integer index when the
     value parses as one, else a sheet name.
@@ -124,7 +126,7 @@ def _run_qc(
 
 
 def _qc_derived_csv(qc_out: Path, input_xlsx: Path, sheet: Union[int, str]) -> Path:
-    """The derived.csv Stage 1A reads: the selected sheet's, else the only one."""
+    """Return the derived.csv Stage 1A reads: the selected sheet's, else the only one."""
     from .common import safe_sheet_name
 
     names = pd.ExcelFile(input_xlsx, engine="openpyxl").sheet_names
@@ -189,17 +191,77 @@ def run_pipeline(
 ) -> Dict[str, Any]:
     """Run Stage QC and Stages 1A to 4 on one workbook, in process.
 
-    Writes each Stage under ``out_root/oa_*_outputs`` and a run bundle
-    (``run_bundle_manifest.json``) under ``runs_dir``, which defaults to
-    ``out_root/runs/<UTC timestamp>``. ``config_dir`` may hold one file per
-    Stage (``02_ta_ph_qc.yaml`` ... ``08_stage4.yaml``, or ``.yml``/``.json``),
-    ``crm_certified_values.yaml`` and ``schema_aliases.yaml``, the user
-    column aliases every Stage reads. ``start_from`` ("02", "04" ... "08")
-    skips earlier Stages and reads their outputs from ``out_root``.
+    Each Stage writes its outputs and its own run bundle to a folder under
+    ``out_root`` (``oa_prelim_data__qc_outputs`` for Stage QC,
+    ``oa_stage1a_outputs`` to ``oa_stage4_outputs`` for the others), and
+    the next Stage reads its input from there. A run bundle covering the
+    workbook, the configs and every Stage's data files
+    (``run_bundle_manifest.json``) is written last, under ``runs_dir``.
 
-    Returns ``{"out_root", "runs_dir", "stages": {stage id: output dir},
-    "final": path to Stage 4's analysis_ready.csv or None}``. A failed
-    check stops with ``SystemExit`` naming the problem.
+    Parameters
+    ----------
+    input_xlsx : str or pathlib.Path
+        The input Excel workbook.
+    out_root : str or pathlib.Path
+        The output root, created if needed.
+    config_dir : str or pathlib.Path, optional
+        A directory with one config file per Stage (``02_ta_ph_qc.yaml`` ...
+        ``08_stage4.yaml``, or ``.yml``/``.json``), ``schema_aliases.yaml``
+        (the user schema aliases every Stage reads) and
+        ``crm_certified_values.yaml`` (the CRM Certified values Stage QC
+        loads unless its config sets ``CRM_VALUES_CONFIG``). A Stage
+        without a file uses its defaults, with a warning. None: every Stage
+        uses its defaults, and Stage QC loads
+        ``configs/crm_certified_values.yaml`` from the working directory or
+        the roap checkout if there is one, else its in-code table.
+    sheet : int or str, default 0
+        The sheet Stage QC reads: a zero-based index, a sheet name, or
+        ``"all"``. A ``SHEET`` in the Stage QC config wins over it.
+    start_from : str, default "02"
+        The Stage id to start at, one of ``STAGE_ORDER``. Earlier Stages
+        are skipped and their outputs read from ``out_root``.
+    no_parquet : bool, default False
+        Write CSV only, without Parquet, for Stages 1A to 4.
+    runs_dir : str or pathlib.Path, optional
+        Where to write the run bundle. None uses
+        ``out_root/runs/<UTC timestamp>_pid<process id>``.
+    git_commit : str, optional
+        The commit the run bundle records. None uses the ``GIT_COMMIT``
+        environment variable, else the commit of the roap checkout, else
+        ``"unknown"``.
+    log : callable, default print
+        Called with each progress and warning line.
+
+    Returns
+    -------
+    dict of str to Any
+        ``"out_root"``: the resolved output root; ``"runs_dir"``: the
+        resolved directory holding ``run_bundle_manifest.json``;
+        ``"stages"``: the output folder of each Stage that ran, by Stage id;
+        ``"final"``: the path of Stage 4's ``data/analysis_ready.csv``, or
+        None if it does not exist.
+
+    Raises
+    ------
+    SystemExit
+        When an input, a config or a Stage check fails. The message names
+        the problem, or ``roap.common.die`` has printed it to stderr. A
+        Stage's ``ValueError`` is raised again as ``SystemExit`` naming the
+        Stage.
+
+    Examples
+    --------
+    Run every Stage on the example workbook, writing to a temporary
+    directory:
+
+    >>> import tempfile
+    >>> from roap.pipeline import run_pipeline
+    >>> with tempfile.TemporaryDirectory() as out:
+    ...     result = run_pipeline("examples/example_data.xlsx", out, log=lambda line: None)
+    ...     sorted(result["stages"])
+    ...     result["final"].relative_to(result["out_root"]).as_posix()
+    ['02', '04', '05', '06', '07', '08']
+    'oa_stage4_outputs/data/analysis_ready.csv'
     """
     if start_from not in STAGE_ORDER:
         raise SystemExit(f"--start-from must be one of {', '.join(STAGE_ORDER)}. Got: {start_from}")

@@ -174,6 +174,14 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `[STUB]` line and `{"status": "stub", ...}` and exit 0 on any readable
   workbook. `--sheet` is new and, as in `roap run`, a QC config's `SHEET` wins
   over it. The no-op `--gui` option is removed and is now a usage error (#19)
+- The documented interface (each Stage's `run`, `roap.stage_result`,
+  `roap.pipeline.run_pipeline`, `roap.row_roles`, `roap.stage_config` and the
+  `roap.cli` module) has numpydoc docstrings: `Parameters`, `Returns`, `Raises`
+  and, for `run_pipeline` and each Stage's `run`, an `Examples` section on
+  `examples/example_data.xlsx` that runs as a doctest. `pixi run docstring-lint`
+  checks every docstring under `src/roap` with ruff's pydocstyle rules (numpy
+  convention), and the test suite runs it, so CI fails on a missing or badly
+  formed docstring. No code changed (#58)
 
 ### Deprecated
 

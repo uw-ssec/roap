@@ -34,6 +34,8 @@ APP_TITLE = "Alka — OA carbonate pipeline"
 
 
 class AlkaApp:
+    """The Alka main window."""
+
     def __init__(self, root: tk.Tk):
         self.root = root
         self.state = AppState()
@@ -221,6 +223,7 @@ class AlkaApp:
 
 
 def main():
+    """Open the Alka window and run its event loop."""
     root = tk.Tk()
     AlkaApp(root)
     root.mainloop()

@@ -13,6 +13,8 @@ import tkinter as tk
 
 
 class Tooltip:
+    """A tooltip shown while the pointer is over ``widget``."""
+
     def __init__(self, widget, text: str, wraplength: int = 360, delay_ms: int = 350):
         self.widget = widget
         self.text = text
@@ -58,5 +60,5 @@ class Tooltip:
 
 
 def attach(widget, text: str, **kw) -> Tooltip:
-    """Convenience: attach a tooltip to a widget."""
+    """Attach a tooltip to a widget."""
     return Tooltip(widget, text, **kw)

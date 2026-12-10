@@ -1,6 +1,4 @@
 """
-roap
-====
 Reproducible Ocean Acidification Pipeline (ROAP).
 
 FIX 10: Added __version__ so outputs can record which pipeline version

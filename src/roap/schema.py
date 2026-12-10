@@ -1,8 +1,7 @@
 """
-schema.py
-=========
-Canonical carbonate chemistry schema, alias resolution, value normalisers,
-and duplicate key selection for the OA pipeline.
+Canonical carbonate chemistry schema and alias resolution for the OA pipeline.
+
+Also value normalisers and duplicate key selection.
 
 Import as:
 
@@ -387,7 +386,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 def load_schema_config(config_path: Optional[str]) -> Tuple[Dict[str, Any], Optional[str]]:
     """Load schema config override and deep merge it onto DEFAULT_CONFIG.
 
-    Returns:
+    Returns
+    -------
         (merged_config, resolved_path_or_None)
     """
     if config_path is None or str(config_path).strip().lower() in {"", "none", "null"}:
@@ -793,7 +793,8 @@ def resolve_aliases(
     (or refilled) next to them. Aliases in the same ``conflict_groups`` group
     that hold different values stop the run.
 
-    Returns:
+    Returns
+    -------
         (new_df, audit_df, source_lookup), where audit_df has one row per
         canonical column and source_lookup maps it to its source column(s).
     """
@@ -846,7 +847,8 @@ def apply_canonical_schema(
     Original columns are currently always preserved. The preserve_original_columns
     argument is retained for backward compatible call signatures.
 
-    Returns:
+    Returns
+    -------
         (new_df, audit_df, source_lookup)
     """
     del preserve_original_columns
@@ -1002,7 +1004,7 @@ def merge_user_aliases(
 
 
 def _may_be_corrected(canonical: str) -> bool:
-    """True when Stage 1A may fill ``canonical`` from a corrected value."""
+    """Return True when Stage 1A may fill ``canonical`` from a corrected value."""
     names = DEFAULT_CONFIG["canonical_candidates"].get(canonical, [])
     return any(_key(name) in _NOT_SYNONYM_KEYS for name in names)
 

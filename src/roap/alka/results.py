@@ -26,6 +26,8 @@ VERDICT_COLOR = {
 
 @dataclass
 class VerdictSummary:
+    """Stage 4 verdict counts read from a run's analysis_ready.csv."""
+
     found: bool                       # was analysis_ready.csv present?
     total: int = 0
     counts: Dict[str, int] = field(default_factory=dict)  # verdict -> n
@@ -36,6 +38,8 @@ class VerdictSummary:
 
 @dataclass
 class PrecisionRow:
+    """Duplicate precision of one variable."""
+
     variable: str
     n_pairs: int
     precision: float
@@ -48,6 +52,7 @@ class PrecisionRow:
 @dataclass
 class PrecisionPair:
     """One duplicate pair's difference for a variable (for the detail view)."""
+
     sample_id: str
     station: str
     diff: float
@@ -55,6 +60,8 @@ class PrecisionPair:
 
 @dataclass
 class PrecisionSummary:
+    """Duplicate precision of every variable, for the Results panel."""
+
     available: bool                   # could precision be computed?
     duplicate_type: str = "field"
     quality_tier: str = "weather"

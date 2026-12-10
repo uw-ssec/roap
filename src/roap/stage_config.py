@@ -39,8 +39,8 @@ __all__ = [
 
 VERSION_KEY = "compatible_pipeline_version"
 
-# Notebook 02's parameter names a Stage QC config may set under `parameters:`.
-# Kept in step with the notebook's parameters cell by a test.
+#: Notebook 02's parameter names a Stage QC config may set under `parameters:`.
+#: Kept in step with the notebook's parameters cell by a test.
 QC_PARAMETERS = frozenset(
     {
         "XLSX_PATH", "OUT_DIR", "SHEET", "PREVIEW_ROWS", "HTML_MAX_ROWS", "OPEN_HTML",
@@ -62,6 +62,7 @@ REMOVED_QC_PARAMETERS = {
     "CRM_OR_SAMPLE_COL": "the Tag prefix is the only row-role signal; remove it.",
 }
 
+#: The Stage names ``load_stage_config`` and ``stage_defaults`` accept, ignoring case.
 STAGES = ("qc", "stage1a", "stage1b", "stage2", "stage3", "stage4")
 
 # Range policy defaults per Stage; Stages without one have no range checks.
@@ -88,7 +89,25 @@ _OPTIONAL_KEYS: Dict[str, frozenset] = {
 
 
 def stage_defaults(stage: str) -> Dict[str, Any]:
-    """A fresh copy of one Stage's built-in config defaults."""
+    """Return a fresh copy of one Stage's built-in config defaults.
+
+    Parameters
+    ----------
+    stage : str
+        One of ``STAGES``, ignoring case and surrounding whitespace.
+
+    Returns
+    -------
+    dict of str to Any
+        The Stage's defaults, safe to modify. Stage QC's is
+        ``{"parameters": {}}``: its parameter defaults live in
+        ``roap.qc_ta_ph.QC_RUN_DEFAULTS``.
+
+    Raises
+    ------
+    ValueError
+        If ``stage`` is not one of ``STAGES``.
+    """
     stage = _check_stage(stage)
     # Imported here: the stage modules are heavy and some import this module's
     # neighbours, so a module-level import would load every Stage up front.
@@ -118,7 +137,38 @@ def stage_defaults(stage: str) -> Dict[str, Any]:
 
 @dataclass
 class StageConfig:
-    """A Stage's resolved config and where it came from."""
+    """A Stage's resolved config and where it came from.
+
+    Made by :func:`load_stage_config`; a Stage's ``run`` takes one.
+
+    Attributes
+    ----------
+    stage : str
+        The Stage, one of ``STAGES``.
+    config : dict of str to Any
+        The Stage's built-in defaults deep-merged with its config file, with
+        the user schema aliases appended for a Stage that resolves aliases.
+    range_policy : RangePolicy or None
+        The Stage's Range policy: its own defaults plus the file's
+        ``range_policy`` block. None for a Stage without range checks
+        (QC, 2 and 3).
+    source : str or None
+        The resolved path of the Stage's config file; None for no file.
+    warnings : list of str
+        Problems that did not stop the load, such as a file without
+        ``compatible_pipeline_version``.
+    crm_certified_values : dict of str to float or None
+        Stage QC's CRM Certified values (TA) by CRM batch, once
+        :meth:`load_crm_values` has loaded them.
+    crm_values_source : str or None
+        The resolved path of the CRM Certified values file.
+    schema_aliases : dict of str to list of str
+        The user schema aliases: archive headers by canonical column.
+    aliases_source : str or None
+        The resolved path of the user schema alias file; None for no file.
+    aliases_sha256 : str or None
+        The SHA-256 hex digest of that file.
+    """
 
     stage: str
     config: Dict[str, Any]
@@ -132,7 +182,14 @@ class StageConfig:
     aliases_sha256: Optional[str] = None
 
     def aliases_provenance(self) -> Dict[str, Any]:
-        """The user alias file this Stage used, for the run manifest."""
+        """Return the user schema alias file this Stage used, for the run manifest.
+
+        Returns
+        -------
+        dict of str to Any
+            ``source`` (the file's path or None), ``sha256`` (its hex digest
+            or None) and ``aliases`` (a copy of ``schema_aliases``).
+        """
         return {
             "source": self.aliases_source,
             "sha256": self.aliases_sha256,
@@ -143,7 +200,27 @@ class StageConfig:
         """Load Stage QC's CRM Certified values file, with the version check.
 
         A missing ``compatible_pipeline_version`` in the file is recorded in
-        ``warnings``, as for the Stage's own config file.
+        ``warnings``, as for the Stage's own config file. Sets
+        ``crm_certified_values`` and ``crm_values_source``.
+
+        Parameters
+        ----------
+        path : str or pathlib.Path
+            The CRM Certified values file, such as
+            ``configs/crm_certified_values.yaml``.
+
+        Returns
+        -------
+        dict of str to float
+            The certified TA of each CRM batch, by batch.
+
+        Raises
+        ------
+        ValueError
+            If this is not Stage QC's config.
+        SystemExit
+            If the file is missing or unusable, or its
+            ``compatible_pipeline_version`` is not met.
         """
         if self.stage != "qc":
             raise ValueError(f"CRM Certified values belong to Stage QC, not {self.stage}.")
@@ -164,9 +241,25 @@ def load_schema_aliases(
 
     The file may hold only ``compatible_pipeline_version`` and ``aliases``,
     a mapping of canonical column to a list of archive headers (see
-    ``schema.validate_user_aliases``). ``path`` None or None-like means no
-    file. Returns ``(aliases, resolved path, sha256 of the file, warnings)``.
-    Raises ``SystemExit`` naming the file for any problem.
+    ``schema.validate_user_aliases``).
+
+    Parameters
+    ----------
+    path : str or pathlib.Path or None
+        The alias file. None or a None-like string ("", "None", "null")
+        means no file.
+
+    Returns
+    -------
+    tuple of (dict of str to list of str, str or None, str or None, list of str)
+        ``(aliases, resolved path, sha256 of the file, warnings)``; with no
+        file, ``({}, None, None, [])``.
+
+    Raises
+    ------
+    SystemExit
+        Naming the file, for a missing or unreadable file, an unknown key, an
+        invalid alias or a failed ``compatible_pipeline_version`` check.
     """
     from .schema import validate_user_aliases
 
@@ -201,15 +294,42 @@ def load_stage_config(
 ) -> StageConfig:
     """Resolve one Stage's config: built-in defaults <- the Stage's own file.
 
-    ``path`` may be None or a None-like string ("", "None", "null") for no
-    file. Stage QC's CRM Certified values are loaded with
-    ``StageConfig.load_crm_values`` once the notebook has resolved their path.
-    ``aliases_path`` is the optional user schema alias file
-    (:func:`load_schema_aliases`). Its aliases are kept on the result and
-    appended after the built-in aliases of every Stage that resolves aliases.
+    Stage QC's CRM Certified values are not loaded here: load them with
+    :meth:`StageConfig.load_crm_values` once their path is resolved.
 
-    Raises ``SystemExit`` with a message naming the file for an
-    unreadable file, an unknown key, or a failed version check.
+    Parameters
+    ----------
+    stage : str
+        One of ``STAGES``, ignoring case and surrounding whitespace.
+    path : str or pathlib.Path or None, optional
+        The Stage's YAML or JSON config file. None or a None-like string
+        ("", "None", "null") means no file: the built-in defaults only.
+    aliases_path : str or pathlib.Path or None, optional
+        The user schema alias file (:func:`load_schema_aliases`). Its aliases
+        are kept on the result and appended after the built-in aliases of
+        every Stage that resolves aliases.
+
+    Returns
+    -------
+    StageConfig
+        The resolved config, its Range policy, its sources and any warnings.
+
+    Raises
+    ------
+    ValueError
+        If ``stage`` is not one of ``STAGES``.
+    SystemExit
+        With a message naming the file, for a missing or unreadable file,
+        an unknown or removed key, a block that is not a mapping, an invalid
+        ``range_policy``, an unusable alias file or a failed
+        ``compatible_pipeline_version`` check.
+
+    Examples
+    --------
+    >>> from roap.stage_config import load_stage_config
+    >>> cfg = load_stage_config("stage4")
+    >>> cfg.stage, cfg.source
+    ('stage4', None)
     """
     stage = _check_stage(stage)
     defaults = stage_defaults(stage)

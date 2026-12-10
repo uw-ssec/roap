@@ -1,6 +1,4 @@
 """
-policy.py
-=========
 Range policy and per record range diagnostics for the OA pipeline.
 
 Import as:

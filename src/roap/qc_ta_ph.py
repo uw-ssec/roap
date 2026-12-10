@@ -1,17 +1,19 @@
-"""
-qc_ta_ph.py
-===========
-Quality control routines for ocean acidification chemistry data:
+"""Stage QC: TA CRM QC and correction, and pH-standard QC.
 
-- Total Alkalinity Certified Reference Material QC and correction.
-- pH standard QC and optional correction.
+:func:`run` is the Stage's entry point. It takes a workbook's sheets and
+the Stage QC config and returns a :class:`~roap.stage_result.StageResult`;
+it does no disk IO. On each sheet it decides every row's Row role from its
+Tag prefix (:mod:`roap.row_roles`), then, each part on by default:
 
-Import as:
+- checks the CRM rows' total alkalinity (TA) against their batch's
+  Certified value and corrects the TA of the Samples;
+- checks the pH of the Standards against their buffer's expected value,
+  and optionally corrects the pH of the Samples.
 
-    from roap.qc_ta_ph import ...
-
-This module contains reusable QC logic only. Notebook 02 should call these
-functions, write outputs, and present the workflow narrative.
+Each sheet's ``data/derived.csv`` is the input of Stage 1A. Most other
+functions in this module are the parts ``run`` is built from.
+:func:`roap.pipeline.run_pipeline` runs this Stage first; notebook 02 runs
+it on its own.
 """
 
 from __future__ import annotations
@@ -444,6 +446,7 @@ class TaSop:
     reject: float = 20.0
 
     def __post_init__(self) -> None:
+        """Check and convert the thresholds."""
         self.no_adjust = float(self.no_adjust)
         self.reject = float(self.reject)
 
@@ -460,7 +463,8 @@ def apply_ta_sop_auto_rule(
 ) -> Tuple[pd.Series, pd.Series]:
     """Translate raw correction values into SOP status and applied correction.
 
-    Returns:
+    Returns
+    -------
         (status_series, correction_applied_series)
     """
     c = pd.to_numeric(corr, errors="coerce")
@@ -488,7 +492,7 @@ def certified_crm_ta(
     crm_ta_override: Optional[float],
     crm_values: Optional[Dict[str, float]] = None,
 ) -> Tuple[float, str]:
-    """The certified CRM TA and the batch label ``apply_ta_crm_correction`` uses.
+    """Return the certified CRM TA and the batch label ``apply_ta_crm_correction`` uses.
 
     ``crm_ta_override`` wins, labelled "override". Otherwise ``crm_batch``
     is looked up in ``crm_values`` (None or empty uses ``CRM_CERTIFIED_TA``);
@@ -529,7 +533,8 @@ def apply_ta_crm_correction(
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, Dict[str, Any]]:
     """Detect CRM rows, compute CRM correction, and apply it to eligible rows.
 
-    Returns:
+    Returns
+    -------
         (out, crm_qc, corr_table, summary)
 
     ``df`` must carry the ``row_role`` column (``roap.row_roles``); CRM rows
@@ -1082,6 +1087,7 @@ class PhStdStatusThresholds:
     warn: float = 0.05
 
     def __post_init__(self) -> None:
+        """Check and convert the thresholds."""
         self.ok = float(self.ok)
         self.warn = float(self.warn)
 
@@ -1163,7 +1169,8 @@ def apply_ph_standard_qc_and_correction(
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, Dict[str, Any]]:
     """Detect pH standard rows, compute pH offset, and optionally correct samples.
 
-    Returns:
+    Returns
+    -------
         (out, phstd_qc, corr_table, summary)
 
     ``df`` must carry the ``row_role`` column (``roap.row_roles``); pH
@@ -1776,7 +1783,7 @@ def resolve_qc_column(
     configured: str,
     user_aliases: Optional[Mapping[str, List[str]]] = None,
 ) -> str:
-    """The column Stage QC reads for ``param`` (``TA_COL``, ``PH_COL``, ...).
+    """Return the column Stage QC reads for ``param`` (``TA_COL``, ``PH_COL``, ...).
 
     The configured name wins when it matches a column. Otherwise, when the
     configured name is one of the parameter's raw-input synonyms
@@ -1812,7 +1819,7 @@ def resolve_qc_column(
 
 
 def qc_column_params(p: Mapping[str, Any]) -> List[str]:
-    """The column parameters Stage QC resolves on each sheet, given run parameters ``p``."""
+    """Return the column parameters Stage QC resolves on each sheet, given run parameters ``p``."""
     used = ["SAMPLE_TAG_COL"]
     if p["CRM_CORRECT_TA"]:
         used.append("TA_COL")
@@ -1822,7 +1829,7 @@ def qc_column_params(p: Mapping[str, Any]) -> List[str]:
 
 
 def sample_type_columns(user_aliases: Optional[Mapping[str, List[str]]] = None) -> List[str]:
-    """The ``sample_type`` columns Stage QC checks declared Row roles in."""
+    """Return the ``sample_type`` columns Stage QC checks declared Row roles in."""
     from .schema import DEFAULT_CONFIG as SCHEMA_DEFAULTS
 
     return [
@@ -1844,16 +1851,63 @@ def run(
 ) -> StageResult:
     """Run Stage QC (TA CRM QC + pH-standard QC) on a workbook's sheets; no disk IO.
 
-    ``sheets`` maps each sheet name to its frame, as read from the
-    workbook. ``params`` holds notebook 02's parameters (see
-    :func:`qc_run_parameters`). Certified CRM values come from
-    ``stage_config.crm_certified_values`` (loaded with
-    ``StageConfig.load_crm_values``); None uses the in-code fallback table.
-    ``source`` labels the workbook in the reports and the run bundle.
-    The config's ``parameters:`` block takes precedence over ``params``.
+    A row whose ``sample_type`` declares a CRM or Standard that its Tag
+    prefix does not give stops the run before any correction
+    (:func:`roap.row_roles.check_declared_row_roles`).
 
-    Each sheet's files sit under ``sheet_<safe name>/``. Raises
-    ``ValueError`` for another Stage's config or an unusable parameter.
+    Parameters
+    ----------
+    sheets : Mapping of str to pandas.DataFrame
+        Each sheet's rows by sheet name, as read from the workbook (for
+        example with ``roap.common.read_excel_sheets``).
+    stage_config : StageConfig
+        The Stage QC config, from ``load_stage_config("qc", ...)``. The CRM
+        Certified values come from its ``crm_certified_values`` (loaded with
+        ``StageConfig.load_crm_values``); None uses the in-code table.
+    params : Mapping of str to Any, optional
+        Notebook 02's parameters (see :func:`qc_run_parameters`). The
+        config's ``parameters:`` block takes precedence over them.
+    source : str, optional
+        The workbook's path, a label for the reports, the manifest and the
+        run bundle.
+
+    Returns
+    -------
+    StageResult
+        The ``"qc"`` result. Each sheet's files sit under
+        ``sheet_<safe name>/``: ``data/derived.csv`` (the sheet with its
+        ``row_role`` column and corrections, the input of Stage 1A, held in
+        ``tables`` so it is saved as CSV only), the TA CRM and pH-standard
+        QC tables under ``qc/``, their reports under ``reports/`` and their
+        figures under ``figures/``.
+
+    Raises
+    ------
+    ValueError
+        If ``stage_config`` is another Stage's config or a parameter is
+        unusable. :class:`roap.row_roles.DeclaredRoleMismatchError`, a
+        ``ValueError``, if a declared Row role contradicts the Tag prefix.
+    SystemExit
+        If a QC column cannot be resolved, a boolean parameter cannot be
+        read, the CRM batch has no Certified value, or a CRM row has no
+        numeric TA (unless ``NO_REQUIRE_TA_FOR_CRM`` is set).
+
+    See Also
+    --------
+    roap.pipeline.run_pipeline : Runs this Stage, then Stages 1A to 4.
+
+    Examples
+    --------
+    >>> from roap import qc_ta_ph
+    >>> from roap.common import read_excel_sheets
+    >>> from roap.stage_config import load_stage_config
+    >>> config = load_stage_config("qc")
+    >>> values = config.load_crm_values("configs/crm_certified_values.yaml")
+    >>> sheets = read_excel_sheets("examples/example_data.xlsx", 0)
+    >>> result = qc_ta_ph.run(sheets, config, source="examples/example_data.xlsx")
+    >>> derived = result.tables["sheet_oa_data/data/derived.csv"]
+    >>> derived["row_role"].value_counts().sort_index().to_dict()
+    {'CRM': 4, 'SAMPLE': 20, 'STANDARD': 3}
     """
     if stage_config.stage != "qc":
         raise ValueError(f"Stage QC needs the qc config, got {stage_config.stage}.")

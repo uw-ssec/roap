@@ -1,6 +1,4 @@
 """
-common.py
-=========
 Shared utilities for the OA ocean acidification preprocessing pipeline.
 
 Import as:
@@ -91,7 +89,7 @@ _FALSE_TEXT = frozenset({"false", "f", "no", "n", "0", "off", "", "none", "null"
 
 
 def is_none_like(value: object) -> bool:
-    """True for None and the None-like strings Papermill or YAML pass ("", "none", "null")."""
+    """Return True for None and the None-like strings Papermill or YAML pass ("", "none", "null")."""
     return value is None or str(value).strip().lower() in {"", "none", "null"}
 
 
@@ -424,7 +422,7 @@ def _coerce_sheet_selector(sheet: str | int) -> str | int:
 
 
 def _is_missing_sentinel(value: Any) -> bool:
-    """True for a workbook cell holding the Frontiers 2021 missing sentinel.
+    """Return True for a workbook cell holding the Frontiers 2021 missing sentinel.
 
     The sentinel is any cell numerically equal to -999: the number -999
     (integer or float, never a bool), or ASCII text that parses to -999 once
