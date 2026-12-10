@@ -45,7 +45,7 @@ _DERIVED_KEYS = {
 
 
 def _attempt(call: Callable[[], Any], *, broad: bool = False) -> Tuple[Any, Optional[str]]:
-    """``(result, None)``, or ``(None, message)`` for a call that stops.
+    """Return ``(result, None)``, or ``(None, message)`` for a call that stops.
 
     The engine stops with ``SystemExit`` or ``ValueError``. ``common.die``
     prints its message to stderr and raises ``SystemExit(2)``, so stderr is
@@ -251,7 +251,7 @@ def _check_row_roles(df, p, tag_col: str, roles: pd.Series, ta_col: Optional[str
 def _check_canonicals(
     df, p, stage1a: StageConfig, stage2: Optional[StageConfig], sample: Optional[pd.Series], add
 ) -> None:
-    """Required, replicate-key and numeric canonical columns, coalesced from their aliases as Stage 1A does."""
+    """Check required, replicate-key and numeric canonical columns, coalesced from their aliases as Stage 1A does."""
     candidates = stage1a.config["canonical_candidates"]
     groups = stage1a.config.get("conflict_check_alias_groups", {})
     # Stage 1A checks user aliases against raw synonyms before coalescing.
@@ -361,7 +361,7 @@ def _check_canonicals(
 
 
 def format_report(report: Dict[str, Any]) -> List[str]:
-    """The report as lines: a summary, then one line per issue (for the CLI and the GUI)."""
+    """Return the report as lines: a summary, then one line per issue (for the CLI and the GUI)."""
 
     def count(n: int, word: str) -> str:
         return f"{n} {word}{'' if n == 1 else 's'}"

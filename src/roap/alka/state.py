@@ -15,6 +15,8 @@ from typing import Optional
 
 @dataclass
 class AppState:
+    """The settings the Alka panels read and write."""
+
     # --- paths ---
     project_root: Optional[Path] = None
     input_xlsx: Optional[Path] = None

@@ -1,30 +1,21 @@
-"""
-stage3.py
-=========
-Stage 3 logic for the OA pipeline.
+"""Stage 3: carbonate-system internal consistency checks.
 
-Stage 3 performs carbonate system internal consistency diagnostics. The checks
-are advisory and non destructive: rows are flagged for review, not removed.
+:func:`run` is the Stage's entry point. It takes Stage 2's ``enhanced.csv``
+and the Stage 3 config and returns a
+:class:`~roap.stage_result.StageResult`; it does no disk IO. The checks
+are advisory and non destructive: rows are flagged for review, not
+removed. The main checks are:
 
-Import as:
+1. the DIC species sum, ``DIC = CO2(aq) + HCO3- + CO3(2-)``;
+2. observed pH against calculated pH;
+3. unit, pH scale, solver provenance and Stage 2 replicate carry-over flags.
 
-    from roap.stage3 import ...
-
-Main checks
------------
-1. DIC species sum check:
-
-       DIC = CO2(aq) + HCO3- + CO3(2-)
-
-2. Observed pH versus calculated pH diagnostic.
-3. Unit, pH scale, solver provenance, and Stage 2 replicate carry over flags.
-
-Important design rule
----------------------
 Stage 3 separates chemistry consistency flags from provenance audit flags.
-Unknown carbonate_solver and unknown carbon_input_pair_used are still reported,
-but they are not folded into flag_any_carbonate_issue_strict. Stage 4 handles
-those provenance issues separately.
+Unknown ``carbonate_solver`` and unknown ``carbon_input_pair_used`` are
+still reported, but they are not folded into
+``flag_any_carbonate_issue_strict``. Stage 4 handles those provenance
+issues separately. Most other functions in this module are the parts
+``run`` is built from.
 """
 
 from __future__ import annotations
@@ -333,6 +324,7 @@ class CarbonateIntegrityThresholds:
     ph_diag_temp_sensitivity: float = -0.0165
 
     def __post_init__(self) -> None:
+        """Check and convert the thresholds."""
         for name in [
             "dic_abs_tol",
             "dic_rel_tol",
@@ -1211,7 +1203,7 @@ def _complete_group_key(df: pd.DataFrame, keys: Sequence[str]) -> pd.Series:
 
 
 def _no_groups(df: pd.DataFrame, keys: Sequence[str], counts: Sequence[str]) -> pd.DataFrame:
-    """A zero-row summary with the key columns (dtypes kept) and count columns.
+    """Return a zero-row summary with the key columns (dtypes kept) and count columns.
 
     Used when no Sample row has a complete group key, so callers can still
     merge the summary onto the rows on ``keys`` (#44).
@@ -1300,11 +1292,59 @@ def run(
 ) -> StageResult:
     """Run Stage 3 on Stage 2's enhanced frame; no disk IO.
 
-    ``source`` labels the input in the frame's ``source_file_stage3`` column,
-    the report and the run bundle. Raises ``ValueError`` for another Stage's
-    config or a negative ``depth_round_decimals``; a missing required column
-    or a pH-scale disagreement with the schema stops with ``SystemExit`` as
-    before.
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Stage 2's ``data/enhanced.csv``.
+    stage_config : StageConfig
+        The Stage 3 config, from ``load_stage_config("stage3", ...)``.
+    source : str, optional
+        A label for the input in the frame's ``source_file_stage3`` column,
+        the report, the manifest and the run bundle.
+    depth_round_decimals : int, default 1
+        The decimals ``depth_m`` is rounded to for ``depth_round_m`` when
+        the input has no ``depth_round_m`` values.
+
+    Returns
+    -------
+    StageResult
+        The ``"stage3"`` result: ``data/enhanced.csv`` (every row with the
+        consistency flags, the input of Stage 4) under ``data``; the
+        integrity flags, per-group QC summary of the Samples, DIC and pH
+        mismatch, column inventory, canonical presence and alias tables
+        under ``tables/``; and ``reports/report.md``.
+
+    Raises
+    ------
+    ValueError
+        If ``stage_config`` is another Stage's config, a threshold in it is
+        invalid, or ``depth_round_decimals`` is negative.
+    KeyError
+        If ``df`` has no ``row_role`` column.
+    SystemExit
+        If a required column is missing, the config's accepted pH scales
+        disagree with the schema's, or a user alias disagrees with a raw
+        synonym of its canonical column.
+
+    See Also
+    --------
+    roap.pipeline.run_pipeline : Runs every Stage, reading each input from disk.
+
+    Examples
+    --------
+    Run Stage QC to Stage 2 on the example workbook, then Stage 3:
+
+    >>> from roap import qc_ta_ph, stage1a, stage1b, stage2, stage3
+    >>> from roap.common import read_excel_sheets
+    >>> from roap.stage_config import load_stage_config as config
+    >>> qc = qc_ta_ph.run(read_excel_sheets("examples/example_data.xlsx", 0), config("qc"))
+    >>> df = qc.tables["sheet_oa_data/data/derived.csv"]
+    >>> df = stage1a.run(df, config("stage1a")).data["data/staged.csv"]
+    >>> df = stage1b.run(df, config("stage1b")).data["data/analysis_ready_samples.csv"]
+    >>> df = stage2.run(df, config("stage2")).data["data/enhanced.csv"]
+    >>> result = stage3.run(df, config("stage3"), source="enhanced.csv")
+    >>> sorted(result.data)
+    ['data/enhanced.csv']
     """
     # Stage 3 shares Stage 2's alias, presence and inventory steps.
     from .stage2 import (

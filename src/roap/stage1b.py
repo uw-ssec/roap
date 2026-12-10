@@ -1,15 +1,13 @@
-"""
-stage1b.py
-==========
-Stage 1B logic for the OA pipeline.
+"""Stage 1B: best available analysis fields, provenance and analysis gates.
 
-This module builds best available analysis fields, classifies rows as samples
-or non samples, attaches provenance needed by downstream stages, and creates
-sample level analysis gates.
-
-Import as:
-
-    from roap.stage1b import ...
+:func:`run` is the Stage's entry point. It takes Stage 1A's ``staged.csv``
+and the Stage 1B config and returns a
+:class:`~roap.stage_result.StageResult`; it does no disk IO. It builds the
+best available TA, pH, pCO2 and DIC fields from the config's precedence
+lists, marks the Sample rows from their Row role, attaches the provenance
+later Stages need, and adds unit, scale, presence and Range policy flags
+and the QC and strict analysis gates. Most other functions in this
+module are the parts ``run`` is built from.
 
 Stage 1B prepares analysis inputs. It does not run PyCO2SYS and therefore does
 not invent carbonate solver provenance. Existing solver metadata is preserved
@@ -1008,9 +1006,50 @@ def _count_true(df: pd.DataFrame, col: str) -> Optional[int]:
 def run(df: pd.DataFrame, stage_config: "StageConfig", *, source: Optional[str] = None) -> StageResult:
     """Run Stage 1B on Stage 1A's staged frame; no disk IO.
 
-    ``source`` labels the input (e.g. the staged.csv path) in the frame's
-    ``source_file_stage1b`` column, the report and the run bundle. Raises
-    ``ValueError`` for an empty frame or another Stage's config.
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Stage 1A's ``data/staged.csv``.
+    stage_config : StageConfig
+        The Stage 1B config, from ``load_stage_config("stage1b", ...)``.
+    source : str, optional
+        A label for the input (e.g. the staged.csv path) in the frame's
+        ``source_file_stage1b`` column, the report, the manifest and the
+        run bundle.
+
+    Returns
+    -------
+    StageResult
+        The ``"stage1b"`` result: ``data/analysis_fields.csv`` (every row
+        with the analysis fields and flags) and
+        ``data/analysis_ready_samples.csv`` (the input of Stage 2: every row,
+        CRM and Standard rows included, with the analysis gates) under
+        ``data``, ``logs/missingness.csv`` and ``reports/report.md``.
+
+    Raises
+    ------
+    ValueError
+        If ``stage_config`` is another Stage's config or ``df`` is empty.
+    KeyError
+        If ``df`` has no ``row_role`` column.
+
+    See Also
+    --------
+    roap.pipeline.run_pipeline : Runs every Stage, reading each input from disk.
+
+    Examples
+    --------
+    Run Stage QC and Stage 1A on the example workbook, then Stage 1B:
+
+    >>> from roap import qc_ta_ph, stage1a, stage1b
+    >>> from roap.common import read_excel_sheets
+    >>> from roap.stage_config import load_stage_config as config
+    >>> qc = qc_ta_ph.run(read_excel_sheets("examples/example_data.xlsx", 0), config("qc"))
+    >>> df = qc.tables["sheet_oa_data/data/derived.csv"]
+    >>> df = stage1a.run(df, config("stage1a")).data["data/staged.csv"]
+    >>> result = stage1b.run(df, config("stage1b"), source="staged.csv")
+    >>> sorted(result.data)
+    ['data/analysis_fields.csv', 'data/analysis_ready_samples.csv']
     """
     if stage_config.stage != "stage1b":
         raise ValueError(f"Stage 1B needs the stage1b config, got {stage_config.stage}.")

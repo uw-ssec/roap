@@ -166,6 +166,10 @@ select = [
 ]
 ignore = []
 
+# Applies when the D rules are selected, as `pixi run docstring-lint` does.
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"

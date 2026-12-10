@@ -13,6 +13,7 @@ from pathlib import Path
 
 
 def open_in_file_browser(path: Path) -> tuple[bool, str]:
+    """Open ``path`` in the platform's file browser; return ``(ok, message)``."""
     p = Path(path)
     if not p.exists():
         return False, f"Folder does not exist: {p}"

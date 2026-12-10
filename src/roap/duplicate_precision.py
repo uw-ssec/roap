@@ -72,6 +72,8 @@ DUPLICATE_PRECISION_DEFAULTS: Dict[str, Any] = {
 
 @dataclass
 class DuplicatePrecisionResult:
+    """Duplicate pair differences and the per-variable precision summary."""
+
     per_pair: pd.DataFrame              # one row per duplicate pair, with diffs
     summary: pd.DataFrame              # one row per variable: precision, SD, n, tier verdict
     duplicate_type: str

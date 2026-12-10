@@ -37,7 +37,7 @@ _STAGE4_HEADER = (
 
 
 def _read_stage4(path: Path) -> dict[str, Any]:
-    """The existing Stage 4 file's own keys, after roap.stage_config checks it.
+    """Return the existing Stage 4 file's own keys, after roap.stage_config checks it.
 
     Raises ValueError instead of exiting, so the GUI can report a bad file
     rather than overwrite it.
@@ -52,7 +52,7 @@ def _read_stage4(path: Path) -> dict[str, Any]:
 
 
 def _stage4_data(existing: dict[str, Any], carbonate_calc: dict[str, Any]) -> dict[str, Any]:
-    """The existing keys with carbonate_calc updated; nothing else is dropped."""
+    """Return the existing keys with carbonate_calc updated; nothing else is dropped."""
     data = dict(existing)
     data["carbonate_calc"] = {**(data.get("carbonate_calc") or {}), **carbonate_calc}
     data.setdefault("compatible_pipeline_version", DEFAULT_COMPATIBLE_VERSION)
@@ -75,6 +75,7 @@ def _write_stage4(path: Path, existing: dict[str, Any], data: dict[str, Any]) ->
 @dataclass
 class ConfigResult:
     """What the writer did, so the GUI can report it and the runner can use it."""
+
     config_dir: Optional[Path]   # dir to pass to --config-dir, or None
     written: list[Path]          # files written this call
     notes: list[str]             # human-readable summary lines
@@ -139,7 +140,7 @@ def write_stage_configs(
 
 
 def run_config_dir(project_root: Path, config_dir_name: str = "configs") -> Optional[Path]:
-    """The config dir a run passes to --config-dir, or None for the defaults.
+    """Return the config dir a run passes to --config-dir, or None for the defaults.
 
     Pass it if the folder exists and contains any per-stage config the
     pipeline should read. Reads only; writes nothing.

@@ -49,6 +49,7 @@ roap = { path = ".", editable = true }
 [tasks]
 pipeline = { cmd = "./run_pipeline.sh", description = "Run the full OA pipeline on example data" }
 test = { cmd = "pytest -q", description = "Run the test suite" }
+docstring-lint = { cmd = "ruff check --select D src/roap", description = "Check src/roap docstrings with ruff's pydocstyle rules (numpy convention)" }
 validate = { cmd = "roap validate", description = "Check an input Excel workbook before a run; exits 1 on an error `roap run` would stop on" }
 verify-bundle = { cmd = "roap verify-bundle", description = "Verify run bundle integrity" }
 manual-regression = { cmd = "python tools/manual_regression.py", description = "Pre-release check of Stage 4 verdicts on a local workbook (docs/manual-regression.md)" }

@@ -1,4 +1,14 @@
-"""ROAP CLI — Typer-based command line interface."""
+"""ROAP CLI — Typer-based command line interface.
+
+The ``roap`` console script runs ``app``. Its commands are ``roap run``
+(Stage QC and Stages 1A to 4 on one workbook, through
+:func:`roap.pipeline.run_pipeline`), ``roap validate`` (check a workbook
+before a run), ``roap export`` (write the SDG 14.3.1 Data Portal data sheet
+from a finished run) and ``roap verify-bundle`` (check a run bundle's
+SHA256 hashes). ``roap <command> --help`` describes each command's
+arguments and options, from the command function's docstring and its
+``typer.Option`` help texts.
+"""
 
 from __future__ import annotations
 
@@ -20,6 +30,7 @@ app = typer.Typer(
 
 
 def version_callback(value: bool) -> None:
+    """Print the version and exit when ``--version`` is given."""
     if value:
         typer.echo(f"roap {__version__}")
         raise typer.Exit()
@@ -102,6 +113,8 @@ def validate(
 
 
 class ExportFormat(str, Enum):
+    """The formats ``roap export --format`` accepts: ``sdg1431``, the SDG 14.3.1 Data Portal data sheet."""
+
     sdg1431 = "sdg1431"
 
 

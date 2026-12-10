@@ -48,12 +48,63 @@ def run(
     duplicate_keys: Optional[Sequence[str]] = None,
     preserve_original_columns: bool = True,
 ) -> StageResult:
-    """Run Stage 1A on Stage QC's derived frame.
+    """Run Stage 1A on Stage QC's derived frame; no disk IO.
 
-    ``source`` labels the input (e.g. the derived.csv path) in the frame's
-    ``source_file`` column and the report. ``duplicate_keys`` overrides the
-    duplicate key tuple chosen from ``duplicate_key_candidates``. Raises
-    ``ValueError`` for an empty frame or override keys that are not columns.
+    Maps the input's columns to the canonical schema, then adds presence,
+    Range policy and possible-duplicate flags.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Stage QC's ``derived.csv``, with its ``row_role`` column.
+    stage_config : StageConfig
+        The Stage 1A config, from ``load_stage_config("stage1a", ...)``.
+    source : str, optional
+        A label for the input (e.g. the derived.csv path) in the frame's
+        ``source_file`` column, the report, the manifest and the run bundle.
+    duplicate_keys : Sequence of str, optional
+        Columns to use as the duplicate key instead of the key chosen from
+        the config's ``duplicate_key_candidates``.
+    preserve_original_columns : bool, default True
+        Recorded in the report and the manifest. The canonical schema step
+        keeps the original columns whatever its value.
+
+    Returns
+    -------
+    StageResult
+        The ``"stage1a"`` result: ``data/staged.csv`` (every row, the input
+        Stage 1B reads) and ``data/analysis_ready.csv`` (the same rows in
+        canonical column order) under ``data``, the rename audit, canonical
+        inventory and missingness tables under ``logs/``, and
+        ``reports/report.md``.
+
+    Raises
+    ------
+    ValueError
+        If ``stage_config`` is another Stage's config, ``df`` is empty, or a
+        ``duplicate_keys`` column is not in ``df``.
+    KeyError
+        If ``df`` has no ``row_role`` column.
+    SystemExit
+        If two columns that resolve to the same canonical column hold
+        different values (a user alias and a raw synonym, or two aliases).
+
+    See Also
+    --------
+    roap.pipeline.run_pipeline : Runs every Stage, reading each input from disk.
+
+    Examples
+    --------
+    Run Stage QC on the example workbook, then Stage 1A on its result:
+
+    >>> from roap import qc_ta_ph, stage1a
+    >>> from roap.common import read_excel_sheets
+    >>> from roap.stage_config import load_stage_config as config
+    >>> qc = qc_ta_ph.run(read_excel_sheets("examples/example_data.xlsx", 0), config("qc"))
+    >>> derived = qc.tables["sheet_oa_data/data/derived.csv"]
+    >>> result = stage1a.run(derived, config("stage1a"), source="derived.csv")
+    >>> sorted(result.data)
+    ['data/analysis_ready.csv', 'data/staged.csv']
     """
     if stage_config.stage != "stage1a":
         raise ValueError(f"Stage 1A needs the stage1a config, got {stage_config.stage}.")

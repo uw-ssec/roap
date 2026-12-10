@@ -16,6 +16,8 @@ from tkinter import ttk
 
 
 class ScrollableFrame(ttk.Frame):
+    """A frame with a vertical scrollbar; put content in ``body``."""
+
     def __init__(self, master, **kw):
         super().__init__(master, **kw)
         self._canvas = tk.Canvas(self, highlightthickness=0)
