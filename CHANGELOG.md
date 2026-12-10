@@ -140,6 +140,13 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   Pixi `docs` environment cached. The job fails when the build fails, and also
   when the build log has a MyST warning (`⚠️`) or error (`⛔️`) line, because
   `jupyter book build` exits 0 on those. Nothing is deployed yet (#56)
+- The documentation site is published at <https://uw-ssec.github.io/roap/>: on
+  every push to `main`, `.github/workflows/docs.yml` uploads all of
+  `_build/html` as a Pages artifact and a separate `deploy` job publishes it
+  with `actions/deploy-pages`. The site is built with `BASE_URL=/roap` on pull
+  requests too, so the build checked in review is the one deployed. Only the
+  `deploy` job gets `pages: write` and `id-token: write`, and deploys never
+  overlap. `README.md` links to the site (#56)
 
 ### Changed
 

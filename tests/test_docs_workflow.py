@@ -1,4 +1,4 @@
-"""The workflow that builds the documentation site on pull requests (#56)."""
+"""The workflow that builds the documentation site and deploys it to GitHub Pages (#56)."""
 
 import re
 from pathlib import Path
@@ -9,6 +9,8 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "docs.yml"
 
+ON_PUSH_TO_MAIN = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+
 
 @pytest.fixture(scope="module")
 def workflow() -> dict:
@@ -17,22 +19,28 @@ def workflow() -> dict:
 
 @pytest.fixture(scope="module")
 def job(workflow: dict) -> dict:
-    assert list(workflow["jobs"]) == ["build"]
+    assert list(workflow["jobs"]) == ["build", "deploy"]
     return workflow["jobs"]["build"]
 
 
-def test_runs_on_pull_requests_to_main_only(workflow: dict) -> None:
+@pytest.fixture(scope="module")
+def deploy(workflow: dict) -> dict:
+    return workflow["jobs"]["deploy"]
+
+
+def test_runs_on_pull_requests_and_pushes_to_main_only(workflow: dict) -> None:
     # PyYAML parses the bare `on:` key as boolean True.
     triggers = workflow.get("on", workflow.get(True))
-    assert list(triggers) == ["pull_request"]
+    assert list(triggers) == ["pull_request", "push"]
     assert triggers["pull_request"] == {"branches": ["main"]}
-    assert "push" not in triggers
+    assert triggers["push"] == {"branches": ["main"]}
     assert "pull_request_target" not in triggers
 
 
-def test_permissions_are_least_privilege(workflow: dict, job: dict) -> None:
+def test_permissions_are_least_privilege(workflow: dict, job: dict, deploy: dict) -> None:
     assert workflow["permissions"] == {}
     assert job["permissions"] == {"contents": "read"}
+    assert deploy["permissions"] == {"pages": "write", "id-token": "write"}
 
 
 def test_one_linux_job_without_a_matrix(job: dict) -> None:
@@ -41,8 +49,8 @@ def test_one_linux_job_without_a_matrix(job: dict) -> None:
     assert 0 < job["timeout-minutes"] <= 30
 
 
-def test_every_action_is_pinned_to_a_commit_sha(job: dict) -> None:
-    uses = [s["uses"] for s in job["steps"] if "uses" in s]
+def test_every_action_is_pinned_to_a_commit_sha(workflow: dict) -> None:
+    uses = [s["uses"] for j in workflow["jobs"].values() for s in j["steps"] if "uses" in s]
     assert uses
     for ref in uses:
         assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", ref), ref
@@ -77,6 +85,41 @@ def test_build_runs_docs_build_and_keeps_its_log(job: dict) -> None:
     assert "::error::" in check
 
 
-def test_no_expressions_inside_run_scripts(job: dict) -> None:
-    for step in job["steps"]:
-        assert "${{" not in step.get("run", ""), step.get("name")
+def test_build_uses_the_project_site_base_url(job: dict) -> None:
+    # The site is served from https://uw-ssec.github.io/roap/, on pull
+    # requests as well, so the build checked in review is the one deployed.
+    build = next(s for s in job["steps"] if "pixi run docs-build" in s.get("run", ""))
+    env = {**job.get("env", {}), **build.get("env", {})}
+    assert env["BASE_URL"] == "/roap"
+
+
+def test_build_uploads_the_site_only_on_push_to_main(job: dict) -> None:
+    upload = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/upload-pages-artifact@"))
+    assert upload["if"] == ON_PUSH_TO_MAIN
+    assert upload["with"] == {"path": "_build/html"}
+
+
+def test_deploy_needs_the_build_and_runs_only_on_push_to_main(deploy: dict) -> None:
+    assert deploy["needs"] == "build"
+    assert deploy["if"] == ON_PUSH_TO_MAIN
+    assert deploy["runs-on"] == "ubuntu-latest"
+    assert 0 < deploy["timeout-minutes"] <= 30
+
+
+def test_deploy_uses_the_github_pages_environment(deploy: dict) -> None:
+    step = next(s for s in deploy["steps"] if s.get("uses", "").startswith("actions/deploy-pages@"))
+    assert deploy["environment"] == {
+        "name": "github-pages",
+        "url": "${{ steps." + step["id"] + ".outputs.page_url }}",
+    }
+
+
+def test_deploys_do_not_overlap_or_cancel_each_other(deploy: dict) -> None:
+    assert deploy["concurrency"]["group"]
+    assert deploy["concurrency"]["cancel-in-progress"] is False
+
+
+def test_no_expressions_inside_run_scripts(workflow: dict) -> None:
+    for j in workflow["jobs"].values():
+        for step in j["steps"]:
+            assert "${{" not in step.get("run", ""), step.get("name")

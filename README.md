@@ -220,6 +220,8 @@ results are correct.
 
 ## Documentation
 
+The documentation is published at <https://uw-ssec.github.io/roap/>.
+
 The documentation is a Jupyter Book 2 site. Its source is `myst.yml` at the
 repository root and the pages in `docs/`. To preview it with live reload, or to
 build it as static HTML into `_build/html`:

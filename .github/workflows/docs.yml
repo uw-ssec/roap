@@ -1,9 +1,12 @@
 name: Docs
 
 # Builds the documentation site on every pull request against main, so a
-# broken site is caught in review (#56). Nothing is deployed here.
+# broken site is caught in review, and deploys it to GitHub Pages on every
+# push to main (#56).
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
 
 permissions: {}
@@ -29,11 +32,16 @@ jobs:
           locked: true
           cache: true
 
+      # The site is served from https://uw-ssec.github.io/roap/, so its links
+      # and assets need the /roap prefix. Pull requests build with it too, so
+      # the build checked in review is the build that is deployed.
       - name: Build the documentation site
         run: |
           set -o pipefail
           pixi run docs-build 2>&1 | tee "$RUNNER_TEMP/docs-build.log"
         shell: bash
+        env:
+          BASE_URL: /roap
 
       # jupyter book build exits 0 on MyST warnings and on some errors (an
       # unknown role, a missing reference target), so read its log for the
@@ -51,3 +59,30 @@ jobs:
           fi
           echo "No MyST warnings or errors in the docs build log."
         shell: bash
+
+      - name: Upload the site as a Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _build/html
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # One deploy at a time; a deploy in progress is never cancelled.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
