@@ -2,8 +2,8 @@
 """
 stamp_carbonate_provenance.py
 =============================
-Add carbonate-system provenance columns to oa_data_apr.xlsx so the Stage 4
-audit can document (and pass) the externally computed chemistry.
+Add carbonate-system provenance columns to a workbook so the Stage 4 audit
+can document (and pass) the externally computed chemistry.
 
 Why this is needed
 ------------------
@@ -14,7 +14,7 @@ own solver; it ingests precomputed chemistry and AUDITS its provenance. With
 no solver/input-pair recorded, Stage 4 flags every sample row
 unknown_solver + unknown_input_pair, both of which are FAIL-severity, so all
 rows fail. Recording the provenance that actually produced the numbers clears
-those flags truthfully and documents the method for the manuscript.
+those flags truthfully and documents the method.
 
 What it stamps (sample rows only; std/crm rows left blank)
 ----------------------------------------------------------

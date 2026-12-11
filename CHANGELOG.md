@@ -296,6 +296,11 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   has no usable longitude, and are coloured from matplotlib's colour cycle. The
   extended notebook's vertical-profile section now takes `INPUT_PROFILE` and
   writes `vertical_profile.png` and `omega_temp_model.png`
+- The header comment of `configs/02_ta_ph_qc.yaml` and the module docstring of
+  `tools/stamp_carbonate_provenance.py` no longer name a workbook that is not in
+  this repository, describe its contents or mention a manuscript; they describe
+  the config and the tool for a workbook in general. The config comment also
+  says that `roap run`, not a notebook cell, reads the overrides
 
 ## [2026.11.0] - 2026-11-04
 

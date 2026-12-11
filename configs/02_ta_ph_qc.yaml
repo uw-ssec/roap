@@ -1,24 +1,21 @@
 # configs/02_ta_ph_qc.yaml
 # ---------------------------------------------------------------------------
-# Per-stage overrides for Notebook 02 (TA + pH QC), applied by run_pipeline.sh
-# via --config-dir and consumed in the notebook's config cell under the
+# Per-stage overrides for Stage QC (Notebook 02, TA + pH QC), applied by
+# run_pipeline.sh via --config-dir: `roap run` reads them under the
 # `parameters:` key. roap.stage_config checks it: keys must be notebook
 # parameter names, and an unknown or removed key stops the run.
 #
-# Workbook: oa_data_apr.xlsx
-#   * pH measured column is `ph_observed` (not the old `pH_lab`).
-#   * Contains BOTH QC reference groups:
-#       - tris buffer standards : sample_type=std, sample_tag=tris_1..tris_8  (n=8)
-#       - TA CRM (Dickson b.213) : sample_type=crm, sample_tag=RM213_1..RM213_7 (n=7)
-#   * The sample/std/crm indicator is in column `sample_type`, NOT the
-#     notebook default `crm_or_sample`.
+# For a workbook whose measured pH column is `ph_observed` (the notebook
+# default is `pH_lab`) and that holds both QC reference groups: tris buffer
+# pH Standards and TA CRMs, each told apart from the Samples by its Tag prefix.
 #
 # Why each override:
-#   PH_COL            - real measured pH column in this workbook.
-#   Row roles come from the Tag prefix only (ADR-0006): RM213_* rows are
-#   CRMs, tris_* rows are Standards, everything else is a Sample. The
-#   `sample_type` column is not read for this.
-#   PHSTD_QC          - ON. tris standards are present and should be QC'd.
+#   PH_COL            - the measured pH column of such a workbook.
+#   Row roles come from the Tag prefix only (ADR-0006): rows whose Tag starts
+#   with the CRM prefix (default RM) are CRMs, rows whose Tag starts with
+#   tris are Standards, everything else is a Sample. The `sample_type`
+#   column is not read for this.
+#   PHSTD_QC          - ON. The tris pH Standards are QC'd.
 # ---------------------------------------------------------------------------
 parameters:
   # --- pH measured column present in this workbook ---
