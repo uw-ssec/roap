@@ -83,7 +83,7 @@ warns that the partial outputs must not be used.
 pixi run jupyter lab notebooks/
 ```
 
-Start with `quickstart.ipynb` for a guided end-to-end run. To run stages by
+Start with `getting_started.ipynb` for a guided end-to-end run. To run stages by
 hand, run the numbered notebooks in order. Each has a `*_README.md` next to it.
 
 ## Pipeline Stages
