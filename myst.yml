@@ -25,6 +25,7 @@ project:
         - file: notebooks/06_stage2.ipynb
         - file: notebooks/07_stage3.ipynb
         - file: notebooks/08_stage4.ipynb
+        - file: notebooks/oa_figures.ipynb
     - title: How-to guides
       children:
         - file: docs/how-to/how-to-guides.md
