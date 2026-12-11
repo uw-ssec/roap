@@ -28,6 +28,9 @@ context-transfer.md
 runs/
 outputs/
 .pytest_runs/
+# Notebook 02 with no OUT_DIR writes next to the workbook; the docs build runs it
+# on the example workbook.
+examples/example_data__qc_outputs/
 
 # Jupyter Book build output
 _build/

@@ -140,6 +140,28 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   Pixi `docs` environment cached. The job fails when the build fails, and also
   when the build log has a MyST warning (`⚠️`) or error (`⛔️`) line, because
   `jupyter book build` exits 0 on those (#56)
+- Executed tutorials on the documentation site: under Tutorials, a getting
+  started notebook (`notebooks/getting_started.ipynb`, the old
+  `quickstart.ipynb` rewritten: it runs every Stage with `run_pipeline` on
+  `examples/example_data.xlsx`, reads `analysis_ready.csv` and checks the run
+  bundle with `roap verify-bundle`, and no longer regenerates the example
+  workbook) and the Stage notebooks 02 and 04-08 in pipeline order.
+  `pixi run docs-build` now runs `jupyter book build --html --execute --strict`,
+  so every tutorial runs at build time, the notebooks in git keep no outputs,
+  and a cell that raises fails the build. Each Stage notebook now ends by
+  printing its report (and notebook 02 by showing Stage QC's two QC figures).
+  The notebooks print paths relative to the repository and warnings without the
+  file path. Notebooks 01 and 03 and the plotting notebooks are not on the site
+  yet (#59)
+- API reference rendered from the docstrings by a small Sphinx project in
+  `docs/api/sphinx/` (autodoc, autosummary, napoleon for numpydoc, viewcode),
+  since Jupyter Book 2 has no autodoc. It covers `roap.pipeline`, each Stage's
+  `run`, `roap.stage_result`, `roap.row_roles`, `roap.stage_config` and a
+  command-line page built from the live `--help` of `roap` and each command.
+  `pixi run docs-build` now builds the book and then this sub-site into
+  `_build/html/api` with `sphinx-build -W`; the book's API reference page links
+  to it, and it links back to the book and the Glossary. `docs-serve` does not
+  serve it. `sphinx` is added to the Pixi `docs` environment (#57)
 - The documentation site is published at <https://uw-ssec.github.io/roap/>: on
   every push to `main`, `.github/workflows/docs.yml` uploads all of
   `_build/html` as a Pages artifact and a separate `deploy` job publishes it
@@ -149,6 +171,16 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   overlap. `README.md` links to the site (#56)
 
 ### Changed
+
+- Notebooks 04-08 run on their own: with `INPUT_CSV` unset they run the whole
+  pipeline on `examples/example_data.xlsx` into
+  `outputs/notebooks/<notebook>_input/` and read the previous Stage's output
+  from there, and with `OUT_DIR` unset they write to
+  `outputs/notebooks/oa_stage<1a|1b|2|3|4>_outputs/` (git-ignored). They used to
+  stop with "INPUT_CSV is required" / "OUT_DIR is required". An explicit
+  `INPUT_CSV` and `OUT_DIR`, set by hand or by Papermill, work as before.
+  `examples/example_data__qc_outputs/`, where notebook 02 writes by default, is
+  git-ignored (#59)
 
 - **Breaking:** notebook 02 no longer accepts `CRM_TAG_PREFIX`,
   `PHSTD_TAG_PREFIX`, `ALLOW_CRM_FLAG_COL` or `CRM_OR_SAMPLE_COL`; it stops with
