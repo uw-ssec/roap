@@ -28,6 +28,11 @@ project:
     - title: How-to guides
       children:
         - file: docs/how-to/how-to-guides.md
+        - file: docs/how-to/configure-a-stage.md
+        - file: docs/how-to/use-your-own-workbook.md
+        - file: docs/how-to/verify-a-run-bundle.md
+        - file: docs/how-to/run-from-the-gui.md
+        - file: docs/how-to/cut-a-release.md
     - title: Explanation
       children:
         - file: docs/explanation/explanation.md
