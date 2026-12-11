@@ -286,6 +286,16 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   stops before any correction with a `ValueError` that names the `GROUP_BY`
   value and those columns and asks for the column to be renamed. A `GROUP_BY`
   that names no column is still ignored (#127)
+- `notebooks/oa_figures.ipynb` and `notebooks/oa_figures_extended.ipynb` no
+  longer refer to data, results, people or places outside this repository: the
+  descriptions and results of field datasets that are not in the repository, a
+  person's name and real site names are removed, and so is the extended
+  notebook's section listing figures for one person. The transects are now
+  ordered west to east by their mean longitude in the input, or in order of
+  first appearance without the west-to-east wording and narrative when the input
+  has no usable longitude, and are coloured from matplotlib's colour cycle. The
+  extended notebook's vertical-profile section now takes `INPUT_PROFILE` and
+  writes `vertical_profile.png` and `omega_temp_model.png`
 
 ## [2026.11.0] - 2026-11-04
 
