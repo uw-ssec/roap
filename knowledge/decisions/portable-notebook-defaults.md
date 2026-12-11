@@ -29,8 +29,8 @@ and required knowledge changes to be separate PRs (maintainer direction).
   directory during batch runs.
 - `oa_figures.ipynb` uses the synthetic workbook. `oa_figures_extended.ipynb`
   uses `outputs/test/oa_stage4_outputs/data/analysis_ready.csv` for both `INPUT`
-  and `INPUT_PHD`, matching the README quickstart. Run the quickstart pipeline
-  first or set the inputs to an existing run.
+  and `INPUT_PROFILE`, matching the README quickstart. Run the quickstart
+  pipeline first or set the inputs to an existing run.
 - Preserve the existing parameter names and `parameters` tags. `run_pipeline.sh`
   continues to inject `XLSX_PATH`, `OUT_DIR` and `OUTPUT_ROOT`; default path
   cleanup must not override supplied parameters.
