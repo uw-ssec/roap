@@ -162,6 +162,13 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `_build/html/api` with `sphinx-build -W`; the book's API reference page links
   to it, and it links back to the book and the Glossary. `docs-serve` does not
   serve it. `sphinx` is added to the Pixi `docs` environment (#57)
+- Results and plotting tutorial: `notebooks/oa_figures.ipynb` is on the site
+  after the Stage tutorials and draws its figures from the example workbook.
+  Neither figures notebook needs `seaborn` any more, which ROAP never depended
+  on: its styling calls are replaced by the same matplotlib settings written
+  out, so both run in the project environment. `oa_figures_extended.ipynb` stays
+  a working notebook for a finished run and is not on the site. The PNG files
+  the tutorial saves to `notebooks/oa_figures/` are git-ignored (#59)
 - How-to guides on the documentation site, under How-to guides: configure a
   Stage (the config files and their precedence, overriding a Range policy, the
   config version check), use your own cruise workbook (the columns ROAP needs,
