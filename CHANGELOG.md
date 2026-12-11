@@ -139,7 +139,7 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `pixi run docs-build` on every pull request against `main`, on Linux, with the
   Pixi `docs` environment cached. The job fails when the build fails, and also
   when the build log has a MyST warning (`⚠️`) or error (`⛔️`) line, because
-  `jupyter book build` exits 0 on those. Nothing is deployed yet (#56)
+  `jupyter book build` exits 0 on those (#56)
 - Executed tutorials on the documentation site: under Tutorials, a getting
   started notebook (`notebooks/getting_started.ipynb`, the old
   `quickstart.ipynb` rewritten: it runs every Stage with `run_pipeline` on
@@ -162,6 +162,13 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `_build/html/api` with `sphinx-build -W`; the book's API reference page links
   to it, and it links back to the book and the Glossary. `docs-serve` does not
   serve it. `sphinx` is added to the Pixi `docs` environment (#57)
+- The documentation site is published at <https://uw-ssec.github.io/roap/>: on
+  every push to `main`, `.github/workflows/docs.yml` uploads all of
+  `_build/html` as a Pages artifact and a separate `deploy` job publishes it
+  with `actions/deploy-pages`. The site is built with `BASE_URL=/roap` on pull
+  requests too, so the build checked in review is the one deployed. Only the
+  `deploy` job gets `pages: write` and `id-token: write`, and deploys never
+  overlap. `README.md` links to the site (#56)
 
 ### Changed
 
