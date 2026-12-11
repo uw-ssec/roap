@@ -31,6 +31,11 @@ project:
     - title: Explanation
       children:
         - file: docs/explanation/explanation.md
+        - file: docs/explanation/pipeline-architecture.md
+        - file: docs/explanation/row-roles.md
+        - file: docs/explanation/data-standard-and-qc-flags.md
+        - file: docs/explanation/carbonate-chemistry.md
+        - file: docs/explanation/adr-index.md
         - file: GLOSSARY.md
           title: Glossary
     - title: API reference
