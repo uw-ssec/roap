@@ -153,6 +153,15 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   The notebooks print paths relative to the repository and warnings without the
   file path. Notebooks 01 and 03 and the plotting notebooks are not on the site
   yet (#59)
+- API reference rendered from the docstrings by a small Sphinx project in
+  `docs/api/sphinx/` (autodoc, autosummary, napoleon for numpydoc, viewcode),
+  since Jupyter Book 2 has no autodoc. It covers `roap.pipeline`, each Stage's
+  `run`, `roap.stage_result`, `roap.row_roles`, `roap.stage_config` and a
+  command-line page built from the live `--help` of `roap` and each command.
+  `pixi run docs-build` now builds the book and then this sub-site into
+  `_build/html/api` with `sphinx-build -W`; the book's API reference page links
+  to it, and it links back to the book and the Glossary. `docs-serve` does not
+  serve it. `sphinx` is added to the Pixi `docs` environment (#57)
 
 ### Changed
 

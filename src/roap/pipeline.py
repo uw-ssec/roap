@@ -30,7 +30,7 @@ __all__ = ["STAGE_ORDER", "run_pipeline"]
 PathLike = Union[str, Path]
 
 # Stage id (the notebook number) -> (config file stem, output folder).
-#: The Stage ids in run order: QC ("02"), 1A ("04"), 1B ("05"), 2 ("06"),
+#: The Stage ids in run order, QC ("02"), 1A ("04"), 1B ("05"), 2 ("06"),
 #: 3 ("07") and 4 ("08"). ``run_pipeline``'s ``start_from`` takes one of them.
 STAGE_ORDER = ("02", "04", "05", "06", "07", "08")
 _STAGES: Dict[str, tuple] = {
