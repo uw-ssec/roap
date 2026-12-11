@@ -172,7 +172,14 @@ def test_cli_page_is_generated_from_the_live_app() -> None:
 
 # Typer decides at import time whether rich styles its output, from these
 # variables, so each environment is tried in a fresh process.
-TERMINAL_VARS = ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS", "NO_COLOR", "COLUMNS")
+TERMINAL_VARS = (
+    "GITHUB_ACTIONS",
+    "FORCE_COLOR",
+    "PY_COLORS",
+    "NO_COLOR",
+    "COLUMNS",
+    "PYTHONIOENCODING",
+)
 HELP_ENVIRONMENTS = [
     {},
     {"GITHUB_ACTIONS": "true"},
@@ -182,6 +189,8 @@ HELP_ENVIRONMENTS = [
     {"COLUMNS": "200"},
     {"COLUMNS": "40"},
     {"GITHUB_ACTIONS": "true", "FORCE_COLOR": "1", "COLUMNS": "200"},
+    # The stdout encoding of the Windows runner; the help text has box characters.
+    {"PYTHONIOENCODING": "cp1252"},
 ]
 
 
@@ -193,7 +202,7 @@ def _help_text(extra: dict[str, str]) -> str:
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         timeout=120,
     )
     assert result.returncode == 0, f"{extra}: {result.stderr[-2000:]}"

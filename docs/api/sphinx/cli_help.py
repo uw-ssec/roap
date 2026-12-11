@@ -6,6 +6,7 @@ It needs only ``typer`` and ``roap``, not Sphinx.
 """
 
 import re
+import sys
 
 import typer
 from typer.testing import CliRunner
@@ -51,6 +52,8 @@ def all_help() -> list[tuple[list[str], str]]:
 
 
 if __name__ == "__main__":
+    # The help text has box characters, which a cp1252 stdout (Windows) cannot encode.
+    sys.stdout.reconfigure(encoding="utf-8")
     for args, text in all_help():
         print(" ".join(["$ roap", *args, "--help"]))
         print(text)
