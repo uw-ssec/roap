@@ -48,15 +48,15 @@
 #                             PYTHON_BIN=.venv/Scripts/python.exe ./run_pipeline.sh ...
 #
 # Examples:
-#     ./run_pipeline.sh data/oa_prelim_data.xlsx outputs/real
+#     ./run_pipeline.sh examples/example_data.xlsx outputs/real
 #
-#     ./run_pipeline.sh data/oa_prelim_data.xlsx outputs/real \
+#     ./run_pipeline.sh examples/example_data.xlsx outputs/real \
 #         --include-viewer --include-review
 #
-#     ./run_pipeline.sh data/oa_prelim_data.xlsx outputs/real \
+#     ./run_pipeline.sh examples/example_data.xlsx outputs/real \
 #         --start-from 06
 #
-#     ./run_pipeline.sh data/oa_prelim_data.xlsx outputs/real \
+#     ./run_pipeline.sh examples/example_data.xlsx outputs/real \
 #         --config-dir configs
 # =====================================================================
 

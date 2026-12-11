@@ -7,9 +7,11 @@ can document (and pass) the externally computed chemistry.
 
 Why this is needed
 ------------------
-The carbonate parameters in this workbook (ph_calculated, pco2_calc_uatm,
-omega_ar/omega_ca, dic, ...) were computed externally with the CO2Sys v25b06
-Excel workbook from the TA + pH input pair. The OA pipeline does NOT run its
+The values this tool stamps describe one particular external calculation:
+carbonate parameters (ph_calculated, pco2_calc_uatm, omega_ar/omega_ca, dic,
+...) computed with the CO2Sys v25b06 Excel workbook from the TA + pH input
+pair. They are only true for chemistry calculated that way. The OA pipeline
+does NOT run its
 own solver; it ingests precomputed chemistry and AUDITS its provenance. With
 no solver/input-pair recorded, Stage 4 flags every sample row
 unknown_solver + unknown_input_pair, both of which are FAIL-severity, so all

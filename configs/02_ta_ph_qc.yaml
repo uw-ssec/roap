@@ -18,13 +18,15 @@
 #   PHSTD_QC          - ON. The tris pH Standards are QC'd.
 # ---------------------------------------------------------------------------
 parameters:
-  # --- pH measured column present in this workbook ---
+  # --- measured pH column of the input workbook ---
   PH_COL: ph_observed
   PH_TEMP_COL: temp_lab
 
   # --- pH-standard (tris buffer) QC: ON ---
   # Defaults already match (PH_BUFFER=tris, Standard tag prefix TRIS,
-  # MIN_PHSTD_N=2); restated for self-documentation. 8 tris rows >> MIN_PHSTD_N.
+  # MIN_PHSTD_N=2); restated for self-documentation. MIN_PHSTD_N is the
+  # fewest non-outlier pH Standards a pH offset is computed from; with
+  # fewer, no offset is computed and no sample pH is corrected.
   PHSTD_QC: true
   PH_BUFFER: tris
   ROW_ROLE_PREFIXES:
