@@ -20,6 +20,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0 # tags: hatch-vcs derives the roap version from them
 
       - name: Install Pixi and the docs environment
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
@@ -28,6 +29,17 @@ jobs:
           environments: docs
           locked: true
           cache: true
+
+      # The tutorials run Stage QC, which loads configs/ files that require
+      # roap >=0.2.0. Before the first reachable release tag, hatch-vcs gives
+      # 0.1.devN, so install the same CalVer dev version as ci.yml does.
+      - name: Bootstrap untagged development version
+        run: |
+          if ! git describe --tags --match 'v[0-9]*' --abbrev=0 >/dev/null 2>&1; then
+            version=$(pixi run -e docs python tools/release_version.py dev)
+            SETUPTOOLS_SCM_PRETEND_VERSION="$version" pixi reinstall -e docs --locked roap
+          fi
+        shell: bash
 
       - name: Build the documentation site
         run: |

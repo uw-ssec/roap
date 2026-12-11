@@ -104,5 +104,5 @@ nodejs = ">=20,<26" # Node 26.3.1, the newest the shared solve group allows whil
 sphinx = ">=9.0.4,<10"
 
 [feature.docs.tasks]
-docs-build = { cmd = "jupyter book build --html && sphinx-build -W -E -b html -d _build/api-doctrees docs/api/sphinx _build/html/api", description = "Build the documentation site as static HTML into _build/html" }
+docs-build = { cmd = "jupyter book build --html --execute --strict && sphinx-build -W -E -b html -d _build/api-doctrees docs/api/sphinx _build/html/api", description = "Build the documentation site as static HTML into _build/html" }
 docs-serve = { cmd = "jupyter book start", description = "Serve the documentation site with live reload for local preview" }

@@ -409,24 +409,28 @@ def test_alka_launches_and_closes() -> None:
 
 # Clicks "Validate only", then Run while validation is in progress, and waits
 # inside the real mainloop for the result. argv: the workbook.
+# It prints to sys.__stdout__: while the worker thread validates, roap.validate
+# redirects the process-wide sys.stdout, and a plain print() from this thread
+# would be lost whenever the worker gets there first (#158).
 ALKA_VALIDATE_SCRIPT = """
 import sys
 import tkinter as tk
 from roap.alka import app as alka_app
 
+out = sys.__stdout__
 root = tk.Tk()
 app = alka_app.AlkaApp(root)
 app.input_panel.input_var.set(sys.argv[1])
 app.validate_btn.invoke()
-print("BUSY", app.run_btn.instate(["disabled"]), app.validate_btn.instate(["disabled"]))
+print("BUSY", app.run_btn.instate(["disabled"]), app.validate_btn.instate(["disabled"]), file=out)
 app.run_btn.invoke()  # disabled: must do nothing
 
 def poll(left=600):
     if app.validate_btn.instate(["!disabled"]) or left == 0:
-        print("RUN_ENABLED", app.run_btn.instate(["!disabled"]))
-        print("VALIDATE_ENABLED", app.validate_btn.instate(["!disabled"]))
-        print("LOG_START")
-        print(app.log.get("1.0", "end"))
+        print("RUN_ENABLED", app.run_btn.instate(["!disabled"]), file=out)
+        print("VALIDATE_ENABLED", app.validate_btn.instate(["!disabled"]), file=out)
+        print("LOG_START", file=out)
+        print(app.log.get("1.0", "end"), file=out)
         root.destroy()
     else:
         root.after(100, poll, left - 1)
