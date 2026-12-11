@@ -89,8 +89,8 @@ The repository has a second window, Alka, under `src/roap/alka/`, started with
 `pixi run python -m roap.alka.app`. It adds a **Validate only** button, which
 runs the same checks as `roap validate`, a **Compute carbonate chemistry
 internally (recommended)** checkbox, and a results panel with the verdict counts
-and duplicate precision. Its **Open figures notebook** button opens a plotting
-notebook that needs `seaborn`, which the Pixi environment does not install.
+and duplicate precision. Its **Open figures notebook** button saves a copy of
+the figures notebook beside the run's output and opens it.
 
 Alka has no config folder field: it runs with the repository's `configs/`
 folder. Before a run, when `configs/08_stage4.yaml` does not already match the
