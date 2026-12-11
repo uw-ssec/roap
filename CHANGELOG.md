@@ -162,6 +162,16 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `_build/html/api` with `sphinx-build -W`; the book's API reference page links
   to it, and it links back to the book and the Glossary. `docs-serve` does not
   serve it. `sphinx` is added to the Pixi `docs` environment (#57)
+- How-to guides on the documentation site, under How-to guides: configure a
+  Stage (the config files and their precedence, overriding a Range policy, the
+  config version check), use your own cruise workbook (the columns ROAP needs,
+  user column aliases, Tag prefixes for CRM and Standard rows), verify a run
+  bundle (`roap verify-bundle`), run from the desktop GUI, and cut a CalVer
+  release. Each command and quoted message on these pages comes from a run on
+  `examples/example_data.xlsx` or a copy of it. `tests/test_docs_how_to.py`
+  checks the section's toc and glossary links, and that every Pixi task, `roap`
+  command and `--option` in the guides' commands, and every repository path they
+  name, exists (#60)
 
 ### Changed
 
