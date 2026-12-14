@@ -179,6 +179,16 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   checks the section's toc and glossary links, and that every Pixi task, `roap`
   command and `--option` in the guides' commands, and every repository path they
   name, exists (#60)
+- Explanation pages on the documentation site, under Explanation before the
+  Glossary: the pipeline architecture (one engine, three doors; ADR-0010 and
+  ADR-0011), Row roles and what each Stage does with CRM and Standard rows
+  (ADR-0006, ADR-0012), the Frontiers 2021 data standard and how a Stage 4
+  verdict relates to the QC flags (ADR-0009), the Stage 4 carbonate calculation
+  with the PyCO2SYS options it passes and the provenance it records, and an
+  index of the ADRs with their status in the code. Each page links its glossary
+  terms. `tests/test_docs_explanation.py` checks the table of contents, the
+  glossary links, the PyCO2SYS option values against the code, the ADR numbers
+  and the repository paths the pages name (#60)
 
 ### Changed
 
