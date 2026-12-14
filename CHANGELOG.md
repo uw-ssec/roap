@@ -162,6 +162,23 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   `_build/html/api` with `sphinx-build -W`; the book's API reference page links
   to it, and it links back to the book and the Glossary. `docs-serve` does not
   serve it. `sphinx` is added to the Pixi `docs` environment (#57)
+- Results and plotting tutorial: `notebooks/oa_figures.ipynb` is on the site
+  after the Stage tutorials and draws its figures from the example workbook.
+  Neither figures notebook needs `seaborn` any more, which ROAP never depended
+  on: its styling calls are replaced by the same matplotlib settings written
+  out, so both run in the project environment. `oa_figures_extended.ipynb` stays
+  a working notebook for a finished run and is not on the site. The PNG files
+  the tutorial saves to `notebooks/oa_figures/` are git-ignored (#59)
+- How-to guides on the documentation site, under How-to guides: configure a
+  Stage (the config files and their precedence, overriding a Range policy, the
+  config version check), use your own cruise workbook (the columns ROAP needs,
+  user column aliases, Tag prefixes for CRM and Standard rows), verify a run
+  bundle (`roap verify-bundle`), run from the desktop GUI, and cut a CalVer
+  release. Each command and quoted message on these pages comes from a run on
+  `examples/example_data.xlsx` or a copy of it. `tests/test_docs_how_to.py`
+  checks the section's toc and glossary links, and that every Pixi task, `roap`
+  command and `--option` in the guides' commands, and every repository path they
+  name, exists (#60)
 - Explanation pages on the documentation site, under Explanation before the
   Glossary: the pipeline architecture (one engine, three doors; ADR-0010 and
   ADR-0011), Row roles and what each Stage does with CRM and Standard rows
@@ -306,6 +323,14 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   has no usable longitude, and are coloured from matplotlib's colour cycle. The
   extended notebook's vertical-profile section now takes `INPUT_PROFILE` and
   writes `vertical_profile.png` and `omega_temp_model.png`
+- The comments of `configs/02_ta_ph_qc.yaml` and the module docstring of
+  `tools/stamp_carbonate_provenance.py` no longer name a workbook that is not in
+  this repository, describe its contents or mention a manuscript; they describe
+  the config and the tool for a workbook in general. The config comment also
+  says that `roap run`, not a notebook cell, reads the overrides. The usage
+  examples of `run_pipeline.sh` and the pipeline diagram at the top of
+  `notebooks/02_ta_ph_qc.ipynb` use `examples/example_data.xlsx` instead of
+  workbook file names from outside the repository
 
 ## [2026.11.0] - 2026-11-04
 

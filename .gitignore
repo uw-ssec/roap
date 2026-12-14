@@ -31,6 +31,9 @@ outputs/
 # Notebook 02 with no OUT_DIR writes next to the workbook; the docs build runs it
 # on the example workbook.
 examples/example_data__qc_outputs/
+# The results and plotting notebook saves its PNG files to oa_figures/ next to
+# the kernel's working directory, which the docs build sets to notebooks/.
+notebooks/oa_figures/
 
 # Jupyter Book build output
 _build/

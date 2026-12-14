@@ -1,3 +1,9 @@
+## 2026-12-11
+
+- **Update**: `decisions/portable-notebook-defaults.md`: the input parameter of
+  the vertical-profile section of `oa_figures_extended.ipynb` is now
+  `INPUT_PROFILE` (#174).
+
 ## 2026-12-10
 
 - **Creation**: Documented concept `domain/sdg1431-submission-guidance.md` (What
