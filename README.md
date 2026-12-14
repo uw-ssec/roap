@@ -84,7 +84,8 @@ pixi run jupyter lab notebooks/
 ```
 
 Start with `getting_started.ipynb` for a guided end-to-end run. To run stages by
-hand, run the numbered notebooks in order. Each has a `*_README.md` next to it.
+hand, run the numbered notebooks in order. Each explains what it does in its own
+text cells.
 
 ## Pipeline Stages
 
