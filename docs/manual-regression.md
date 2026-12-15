@@ -144,12 +144,13 @@ FAIL.
 When the result is `MISMATCH`, or the pipeline stops:
 
 1. Do not release.
-2. Read the reason-code tally. The codes are explained in
-   `notebooks/08_stage4_README.md`. The five `unknown_*` provenance codes
-   (`unknown_solver`, `unknown_input_pair`, `unknown_carbonate_constants`,
-   `unknown_carbonate_ph_scale`, `unknown_carbonate_output_temperature`) mean
-   rows with calculated carbonate values reached Stage 4 without one of the five
-   provenance columns: check that you ran the stamped workbook.
+2. Read the reason-code tally. The codes are listed by verdict in
+   [Data standard and QC flags](explanation/data-standard-and-qc-flags.md). The
+   five `unknown_*` provenance codes (`unknown_solver`, `unknown_input_pair`,
+   `unknown_carbonate_constants`, `unknown_carbonate_ph_scale`,
+   `unknown_carbonate_output_temperature`) mean rows with calculated carbonate
+   values reached Stage 4 without one of the five provenance columns: check that
+   you ran the stamped workbook.
 3. Compare with the changes since the last release: the `[Unreleased]` part of
    `CHANGELOG.md` and `git log <last release tag>..HEAD`. Entries marked
    **Breaking** are the first suspects.

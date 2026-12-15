@@ -241,6 +241,19 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   checks every docstring under `src/roap` with ruff's pydocstyle rules (numpy
   convention), and the test suite runs it, so CI fails on a missing or badly
   formed docstring. No code changed (#58)
+- The eight per-notebook README files (`notebooks/0*_README.md`) are reduced to
+  a few lines that link to their notebook and to the documentation pages. What
+  they held that is still true and not already documented moved into the
+  notebooks' text cells: Stage QC's `crm_repeatability.csv` and five of its
+  parameters, Stage 1A's alias resolution, the config settings of Stages 1B to
+  3, and Stage 4's QC-flag export, with links from Stage 4 to the full list of
+  reason codes. Descriptions of the prototype (its refactoring history,
+  Papermill commands, smoke tests), a personal storage path given as a default,
+  the file name of a workbook outside the repository, and literature citations
+  found nowhere else in the repository were dropped. `README.md`,
+  `docs/manual-regression.md` and the notebooks no longer point into the README
+  files, and `tests/test_notebook_readmes.py` checks the pointers and their
+  links (#60)
 
 ### Deprecated
 
