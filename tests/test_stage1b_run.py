@@ -61,6 +61,18 @@ def test_run_returns_every_stage1b_file_and_does_no_disk_io(tmp_path, monkeypatc
     assert result.bundle_name == "05_stage1b" and result.input_file == "staged.csv"
 
 
+def test_report_says_the_analysis_ready_frame_keeps_every_row() -> None:
+    result = stage1b.run(_staged(), load_stage_config("stage1b"), source="staged.csv")
+    ready = result.data["data/analysis_ready_samples.csv"]
+    report = result.reports["reports/report.md"]
+
+    assert {"CRM", "STANDARD"} <= set(ready["row_role"])
+    assert len(ready) == len(_staged())
+    assert "sample-only" not in report.lower()
+    assert "Sample rows only" not in report
+    assert "analysis-ready frame with every row, CRM and Standard rows included" in report
+
+
 def result_config():
     return load_stage_config("stage1b").config
 
