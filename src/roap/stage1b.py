@@ -1180,7 +1180,7 @@ def _report(df, df_ready, source, config, range_policy, meta, provenance_meta, m
 2. Builds best-source fields for TA, observed pH, calculated pH, pCO2, DIC
 3. Normalises QC status, TA units, pH scales
 4. Adds chemistry provenance + completeness flags
-5. Produces the sample-only analysis-ready subset
+5. Writes the analysis-ready frame with every row, CRM and Standard rows included, and the analysis gates
 
 ## pH policy
 - `ph_best` precedence used: `{meta.get("ph_precedence_used", [])}`
@@ -1225,5 +1225,5 @@ def _report(df, df_ready, source, config, range_policy, meta, provenance_meta, m
 
 ## Main outputs
 - `data/analysis_fields.csv`: every row with the best fields
-- `data/analysis_ready_samples.csv`: Sample rows only (Stage 2 reads this)
+- `data/analysis_ready_samples.csv`: every row, CRM and Standard rows included, with the analysis gates (Stage 2 reads this)
 """

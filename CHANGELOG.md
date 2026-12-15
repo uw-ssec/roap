@@ -331,6 +331,10 @@ Releases use [CalVer](https://calver.org/) `YYYY.0M.MICRO` (as
   examples of `run_pipeline.sh` and the pipeline diagram at the top of
   `notebooks/02_ta_ph_qc.ipynb` use `examples/example_data.xlsx` instead of
   workbook file names from outside the repository
+- The Stage 1B report no longer says that `data/analysis_ready_samples.csv` is a
+  Sample-only subset. It says the analysis-ready frame keeps every row, CRM and
+  Standard rows included, with the analysis gates, as Stage 1B has always
+  written it
 
 ## [2026.11.0] - 2026-11-04
 
