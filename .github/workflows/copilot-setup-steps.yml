@@ -37,14 +37,14 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           fetch-depth: 0 # tags: hatch-vcs derives the roap version from them
           persist-credentials: false
 
       # Keep pixi-version in sync with PIXI_VERSION in .devcontainer/Dockerfile.
       - name: Install pixi and the default environment
-        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
         with:
           pixi-version: v0.84.1
           cache: true
